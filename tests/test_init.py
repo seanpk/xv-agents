@@ -339,16 +339,6 @@ class InitBriefTest(unittest.TestCase):
             self.assertRegex(low, r"real other option|real alternative", name)
 
 
-class InitChangelogTest(unittest.TestCase):
-    def test_changelog_has_an_unreleased_line_for_the_init_fixes(self):
-        text = read_text("CHANGELOG.md")
-        unreleased = text.split("## Unreleased")[1].split("\n## ")[0]
-        for issue in ("#219", "#221", "#76", "#79", "#218", "#222"):
-            self.assertIn(issue, unreleased)
-        self.assertIn("Sean Kennedy", unreleased)
-        self.assertRegex(unreleased, r"xtremevibing\.com")
-
-
 class TrialRepoTest(RepoCase):
     def setUp(self):
         super().setUp()

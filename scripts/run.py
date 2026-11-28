@@ -1722,7 +1722,7 @@ def detect_tests(root):
     """
     # a src layout needs src on the path for the tests to import the package
     src = "PYTHONPATH=src " if os.path.isdir(os.path.join(root, "src")) else ""
-    unittest_command, unittest_paths = python_unittest(root, src)
+    unittest_command, unittest_paths = python_unittest(root)
     runners, paths, has_dir = [], [], []
     for marker, command, marker_paths, dirs in DETECT:
         if not os.path.exists(os.path.join(root, marker)):
@@ -1765,7 +1765,7 @@ def nested_tests_folder(root):
     return None
 
 
-def python_unittest(root, src=""):
+def python_unittest(root):
     """The unittest command and test paths: tests/ if it exists, else a folder found below the code."""
     folder = "tests"
     if not os.path.isdir(os.path.join(root, "tests")):
