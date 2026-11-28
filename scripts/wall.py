@@ -297,6 +297,12 @@ def install_hook(root):
     with open(path, "w") as f:
         f.write(HOOK)
     os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    top = os.path.realpath(root)
+    real = os.path.realpath(hooks)
+    if real.startswith(top + os.sep) and not real.startswith(os.path.join(top, ".git") + os.sep):
+        folder = os.path.relpath(real, top)
+        return (f"{path}\nThe hooks folder {folder} is inside the repo, so the hook becomes a tracked file there. "
+                f"Commit it, or exclude it (for example in .git/info/exclude).")
     return path
 
 

@@ -1722,6 +1722,7 @@ def detect_tests(root):
     """
     # a src layout needs src on the path for the tests to import the package
     src = "PYTHONPATH=src " if os.path.isdir(os.path.join(root, "src")) else ""
+    unittest_command, unittest_paths = python_unittest(root, src)
     runners, paths, has_dir = [], [], []
     for marker, command, marker_paths, dirs in DETECT:
         if not os.path.exists(os.path.join(root, marker)):
@@ -1729,7 +1730,7 @@ def detect_tests(root):
         if marker == "Gemfile" and os.path.isdir(os.path.join(root, "spec")):
             command = "bundle exec rspec"
         if marker in ("pyproject.toml", "setup.py") and shutil.which("pytest") is None:
-            command = "python3 -m unittest discover -s tests -t ."
+            command = unittest_command
         if command.startswith("python3"):
             command = src + command
         if any(r["command"] == command for r in runners):
@@ -1741,8 +1742,35 @@ def detect_tests(root):
         pick = runners[has_dir.index(True)] if True in has_dir else runners[0]
         return pick["command"], paths, runners
     if os.path.isdir(os.path.join(root, "tests")):
-        return src + "python3 -m unittest discover -s tests -t .", ["tests/**"], []
+        return src + unittest_command, unittest_paths, []
+    nested = nested_tests_folder(root)
+    if nested:
+        return src + unittest_command_for(root, nested), [nested + "/**"], []
     return "", ["tests/**", "test/**", "spec/**"], []
+
+
+def unittest_command_for(root, folder):
+    """`-t .` only when the folder is a package, so its modules import from the top level."""
+    flag = " -t ." if os.path.exists(os.path.join(root, folder, "__init__.py")) else ""
+    return f"python3 -m unittest discover -s {folder}{flag}"
+
+
+def nested_tests_folder(root):
+    """With no tests at the default paths: the folder of the first test_*.py found below the code."""
+    from xvlib import tracked_files
+    for path in tracked_files(root):
+        name = os.path.basename(path)
+        if name.startswith("test_") and name.endswith(".py") and path.split("/")[0] != XV_DIR and "/" in path:
+            return os.path.dirname(path)
+    return None
+
+
+def python_unittest(root, src=""):
+    """The unittest command and test paths: tests/ if it exists, else a folder found below the code."""
+    folder = "tests"
+    if not os.path.isdir(os.path.join(root, "tests")):
+        folder = nested_tests_folder(root) or "tests"
+    return unittest_command_for(root, folder), [folder + "/**"]
 
 
 def source_roots(root, test_paths):
@@ -1751,7 +1779,7 @@ def source_roots(root, test_paths):
     cfg = {"source": {"roots": ["."], "exclude": ["node_modules/**", "vendor/**", ".git/**", ".xv/**"]},
            "tests": {"paths": test_paths}}
     from xvlib import tracked_files
-    files = b.source_files(tracked_files(root), cfg)
+    files = b.source_files(tracked_files(root), cfg, root)
     if os.path.isdir(os.path.join(root, "app")) and os.path.exists(os.path.join(root, "config", "routes.rb")):
         # a Rails layout: app is the code, lib and app/javascript are code beside it
         return ["app"] + [d for d in ("lib", "app/javascript") if os.path.isdir(os.path.join(root, d))]
@@ -1912,6 +1940,7 @@ def cmd_init(a):
             written.append(rel)
     cfg = os.path.join(dst, "config.yml")
     runners = []
+    name_why = None
     if "config.yml" in written:
         command, paths, runners = detect_tests(root)
         name, description, private = repo_identity(root)
@@ -1922,8 +1951,11 @@ def cmd_init(a):
         text = text.replace('  name: ""', f"  name: {json.dumps(name)}", 1)
         text = text.replace('  description: ""', f"  description: {json.dumps(description)}", 1)
         text = allow_lists(text, command)
-        if private:
+        if private is not False:
             text = text.replace("  include_name: true", "  include_name: false", 1)
+            if private is None:
+                name_why = ("promote.include_name is false: init could not tell whether the repo is private "
+                            "(no gh, gh failed, or no remote). Set it to true in .xv/config.yml if the repo is public.")
         open(cfg, "w").write(text)
     try:
         import boundary as b
@@ -1942,6 +1974,12 @@ def cmd_init(a):
     bpath = os.path.join(dst, "boundary-all.md")
     if os.path.exists(bpath):
         out["modules"] = len([l for l in open(bpath).read().splitlines() if l.startswith("- ")])
+    if name_why:
+        out["include_name_why"] = name_why
+    if out.get("modules") == 0:
+        out["modules_why"] = ("no module found: init counts source files under source.roots "
+                              f"({', '.join((config.get('source') or {}).get('roots') or ['.'])}) with a code extension, "
+                              "or an executable file with a Python shebang and no extension; test files do not count")
     out["fixture_folders"] = fixture_folders(root, (config.get("source") or {}).get("exclude") or [])
     if len(runners) > 1:
         out["runners"] = runners

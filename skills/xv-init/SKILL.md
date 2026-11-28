@@ -10,6 +10,8 @@ The inspector checks every change against a pitch and a picture. This skill make
 
 Own the result: even when agents write all of the code, a person is responsible for what it does. You may not invent what the system is for.
 
+Tell the person to set things up first: seed code, one passing test, and a first commit. Then they run `xv init`. `xv init` in a folder that is not a git repo (no git) stops and says so.
+
 Note the time when you run `xv init`. Keep a list, as you go, of each question the person asks and each step that needs work this skill does not describe. Step 8 reports both.
 
 ## 1. The files
@@ -68,7 +70,16 @@ The sentence goes under the title of `.xv/pitch.md`, the answers under the headi
 
 Write answers 3 to 7 under their headings in `.xv/picture.md`. Then walk the person through the outsider's draft, section by section, and let them correct it. Settle each place the code and the docs disagree: which one is right, or a question for later.
 
-Write the picture with one sentence per line, so a change to one sentence shows as a change to one line. Keep a list item's extra lines lined up with the item's text (two spaces after `-`, three after `1.`), so they stay in the item. Keep the picture under two pages. The inspector loads all of it on every slice. The field listener reads it for names and flows, and the prototype maker reads it loosely. The maker, the cleaner, the test writer and the forecaster do not read it. Where the repo's docs already say more, point to them; do not copy them. Keep in the picture what the inspector needs to check a change: users, shape, names, decisions.
+Write the picture with one sentence per line, so a change to one sentence shows as a change to one line. Keep a list item's extra lines lined up with the item's text (two spaces after `-`, three after `1.`), so they stay in the item. Leave these out of the picture:
+
+- Facts forced by the tools (a language, a framework, a command the tools only run one way). They go in the shape, once.
+- Details that go stale, such as a size the shape already counts.
+- Open questions. They go to the issue tracker.
+- Disagreements already settled.
+
+"Decisions that bind" lists only choices that had a real other option.
+
+Keep the picture under two pages. The inspector loads all of it on every slice. The field listener reads it for names and flows, and the prototype maker reads it loosely. The maker, the cleaner, the test writer and the forecaster do not read it. Where the repo's docs already say more, point to them; do not copy them. Keep in the picture what the inspector needs to check a change: users, shape, names, decisions.
 
 When the person has corrected it, set `status: checked` and `checked_by: <name>` in its front matter. Note the time.
 
@@ -84,9 +95,11 @@ XV repos share learnings as issues on the shared xv-agents repo (the `xv-promote
 2. A one-line description of the repo for other teams. The default is its GitHub description (`gh repo view --json description`), blank if it has none.
 3. The stacks it is built on, as short labels (`python`, `rails`, `react`), so a learning that only means something on one stack is marked.
 
-Write the answers to `promote:` in `.xv/config.yml` (`include_name`, `name`, `description`, `stack`). `xv init` fills in its guesses; correct them with the person.
+Each setting lives under `promote:` in `.xv/config.yml`: `include_name`, `name`, `description`, `stack` and `attribution`. `xv promote` reads them when it drafts a learning, and the repo's own name, description and stacks go into the draft only as they say. `xv init` fills in its guesses; correct them with the person. When init could not tell whether the repo is private (no `gh`, a failed `gh`, or no remote), it writes `include_name: false` and says why in `include_name_why`; ask the person.
 
-If an assistant drafts the learnings, set `promote.attribution` to the line that names it, such as `🤖 Claude on behalf of <name>`. Every draft ends with that line. Empty adds none.
+The description is one line a stranger could read, for example `"A booking API for small clinics, in Python."`.
+
+If an assistant drafts the learnings, `promote.attribution` is the line that names it, such as `🤖 Claude on behalf of <name>`. Every draft ends with that line. Offer to leave attribution empty: the drafter then names itself in its own words, and empty adds no line.
 
 ## 6. The first packet
 
@@ -100,7 +113,7 @@ A gap earns a line when settling it would change what a slice may do: the code s
 xv wall install-hook
 ```
 
-installs the pre-commit hook that runs the wall check on slice branches. Point the person at `ci/github/` in this repo for the CI examples.
+installs the pre-commit hook that runs the wall check on slice branches. When `core.hooksPath` points inside the repo, the hook becomes a file in that tracked folder, and the command says so; tell the person to commit it or exclude it. Point the person at `ci/github/` in this repo for the CI examples.
 
 ## 8. Review this init
 

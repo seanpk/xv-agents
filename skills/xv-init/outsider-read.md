@@ -50,6 +50,15 @@ date: <today>
 
 Do not repeat what the code already says line by line. Say what it adds up to. Where a doc already says more, point to it; do not copy it. Keep it under two pages.
 
+Leave out:
+
+- A fact the tools force (a language, a framework, a command the tools only run one way). It goes in the shape, once.
+- A detail that goes stale, such as a size the shape already counts.
+- An open question. It goes to the issue tracker, not the picture.
+- A disagreement already settled.
+
+"Decisions that bind" lists only choices that had a real other option.
+
 ## May not
 
 - Read the pitch.

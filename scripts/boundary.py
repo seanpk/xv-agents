@@ -45,12 +45,25 @@ def is_test(path, config):
     return match_any(path, (config.get("tests") or {}).get("paths") or [])
 
 
-def source_files(paths, config):
+def is_python_script(root, path):
+    """A file with no extension that can run and starts with a Python shebang."""
+    full = os.path.join(root, path)
+    if os.path.splitext(path)[1] or not os.path.isfile(full) or not os.access(full, os.X_OK):
+        return False
+    try:
+        with open(full, "rb") as f:
+            first = f.readline(200)
+    except OSError:
+        return False
+    return first.startswith(b"#!") and b"python" in first
+
+
+def source_files(paths, config, root=None):
     roots = (config.get("source") or {}).get("roots") or ["."]
     exclude = (config.get("source") or {}).get("exclude") or []
     out = []
     for p in paths:
-        if not p.endswith(CODE) or match_any(p, exclude) or p.startswith(XV_DIR + "/") or is_test(p, config):
+        if not (p.endswith(CODE) or (root and is_python_script(root, p))) or match_any(p, exclude) or p.startswith(XV_DIR + "/") or is_test(p, config):
             continue
         for r in roots:
             r = r.strip("./")
@@ -308,7 +321,7 @@ def whole(root, config=None):
                 tables.add(name)
         surfaces |= {s for s in SURFACE.findall(text) if len(s) > 1 and not s.startswith("//")}
     files_by_module = {}
-    for p in source_files(wp, config):
+    for p in source_files(wp, config, root):
         files_by_module.setdefault(module_of(p, config), []).append(p)
     return {"graph": g, "files": files_by_module, "tables": sorted(tables), "surfaces": sorted(surfaces)}
 
