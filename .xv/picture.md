@@ -129,6 +129,7 @@ Sean Kennedy sits with them.
   `agentcli.run` reports a working folder that is not there as gone, never as a missing agent CLI.
   When the agent ran but its run log cannot be written, `agentcli.run` raises `RanError`, which keeps the run's result.
   `boundary`, `packet` and `check` are the inspector's checks.
+  `boundary` counts an executable file with a Python shebang and no extension as a module in `whole`, `graph` and `change` (`boundary.worktree_scripts`, and `boundary.ref_scripts` at a base commit).
   `packet` also holds the allowed field values (`ALLOWED`, `YES_NO`).
   `listen`, `retro`, `promote` and `prototypes` are the side loops.
   `run.close` writes `modules_touched`, from `boundary.change` against the slice's base, and `maker_sendbacks`.
