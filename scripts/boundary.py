@@ -45,12 +45,25 @@ def is_test(path, config):
     return match_any(path, (config.get("tests") or {}).get("paths") or [])
 
 
-def source_files(paths, config):
+def is_python_script(root, path):
+    """A file with no extension that can run and starts with a Python shebang."""
+    full = os.path.join(root, path)
+    if os.path.splitext(path)[1] or not os.path.isfile(full) or not os.access(full, os.X_OK):
+        return False
+    try:
+        with open(full, "rb") as f:
+            first = f.readline(200)
+    except OSError:
+        return False
+    return first.startswith(b"#!") and b"python" in first
+
+
+def source_files(paths, config, root=None, scripts=()):
     roots = (config.get("source") or {}).get("roots") or ["."]
     exclude = (config.get("source") or {}).get("exclude") or []
     out = []
     for p in paths:
-        if not p.endswith(CODE) or match_any(p, exclude) or p.startswith(XV_DIR + "/") or is_test(p, config):
+        if not (p.endswith(CODE) or p in scripts or (root and is_python_script(root, p))) or match_any(p, exclude) or p.startswith(XV_DIR + "/") or is_test(p, config):
             continue
         for r in roots:
             r = r.strip("./")
@@ -134,10 +147,10 @@ def resolve(name, path, files, lang, roots=()):
     return None
 
 
-def graph(read, paths, config):
+def graph(read, paths, config, scripts=()):
     """Edges between modules, and which modules call out of the process."""
     files = set(paths)
-    src = source_files(paths, config)
+    src = source_files(paths, config, scripts=scripts)
     roots = (config.get("source") or {}).get("roots") or []
     edges, outbound, modules = set(), set(), set()
     for p in src:
@@ -146,7 +159,7 @@ def graph(read, paths, config):
             continue
         m = module_of(p, config)
         modules.add(m)
-        if p.endswith(".py"):
+        if p.endswith(".py") or p in scripts:
             names, lang = py_imports(text, p), "py"
         elif p.endswith(".rb"):
             names, lang = RB_IMPORT.findall(text), "rb"
@@ -185,6 +198,21 @@ def depcruise(root):
         return json.loads(p.stdout)
     except json.JSONDecodeError:
         return None
+
+
+def worktree_scripts(root, paths):
+    return {p for p in paths if is_python_script(root, p)}
+
+
+def ref_scripts(root, ref, read):
+    out = set()
+    for line in git(["ls-tree", "-r", ref], root).splitlines():
+        meta, _, p = line.partition("\t")
+        if meta.startswith("100755") and not os.path.splitext(p)[1]:
+            first = (read(p) or "").split("\n", 1)[0]
+            if first.startswith("#!") and "python" in first:
+                out.add(p)
+    return out
 
 
 def at_ref(root, ref):
@@ -248,11 +276,12 @@ def change(root, base, config=None):
     config = config or load_config(root)
     bp, bread = at_ref(root, base)
     wp, wread = at_worktree(root)
-    before, after = graph(bread, bp, config), graph(wread, wp, config)
+    before = graph(bread, bp, config, ref_scripts(root, base, bread))
+    after = graph(wread, wp, config, worktree_scripts(root, wp))
     tables, surfaces = diff_mentions(root, base, config)
     changed = sorted(set(git(["diff", "--name-only", base], root).split()) |
                      set(git(["ls-files", "--others", "--exclude-standard"], root).split()))
-    touched = sorted({module_of(p, config) for p in source_files(changed, config)})
+    touched = sorted({module_of(p, config) for p in source_files(changed, config, root)})
     res = {
         "base": base,
         "touched": touched,
@@ -293,7 +322,7 @@ def from_depcruise(dc, paths, config):
 def whole(root, config=None):
     config = config or load_config(root)
     wp, wread = at_worktree(root)
-    g = graph(wread, wp, config)
+    g = graph(wread, wp, config, worktree_scripts(root, wp))
     dc = depcruise(root)
     if dc:
         edges, modules = from_depcruise(dc, wp, config)
@@ -308,7 +337,7 @@ def whole(root, config=None):
                 tables.add(name)
         surfaces |= {s for s in SURFACE.findall(text) if len(s) > 1 and not s.startswith("//")}
     files_by_module = {}
-    for p in source_files(wp, config):
+    for p in source_files(wp, config, root):
         files_by_module.setdefault(module_of(p, config), []).append(p)
     return {"graph": g, "files": files_by_module, "tables": sorted(tables), "surfaces": sorted(surfaces)}
 

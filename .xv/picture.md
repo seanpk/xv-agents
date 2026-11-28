@@ -129,6 +129,7 @@ Sean Kennedy sits with them.
   `agentcli.run` reports a working folder that is not there as gone, never as a missing agent CLI.
   When the agent ran but its run log cannot be written, `agentcli.run` raises `RanError`, which keeps the run's result.
   `boundary`, `packet` and `check` are the inspector's checks.
+  `boundary` counts an executable file with a Python shebang and no extension as a module in `whole`, `graph` and `change` (`boundary.worktree_scripts`, and `boundary.ref_scripts` at a base commit).
   `packet` also holds the allowed field values (`ALLOWED`, `YES_NO`).
   `listen`, `retro`, `promote` and `prototypes` are the side loops.
   `run.close` writes `modules_touched`, from `boundary.change` against the slice's base, and `maker_sendbacks`.
@@ -173,6 +174,10 @@ Sean Kennedy sits with them.
   `xv init` runs the guessed test command once to check it (`test_run` in its output).
   `xv init --no-try` skips that and prints `test_run_skipped` instead.
   The suite's `RepoCase` passes `--no-try` by default; `tests/test_init_tries.py` and the `--trial` test in `tests/test_install.py` opt out.
+  `xv init` guesses `python3 -m unittest discover -s <folder>`, and adds `-t .` only when that folder has an `__init__.py` (`run.python_unittest`).
+  With no `tests/` folder, it takes the folder of the first tracked `test_*.py` below the top (`run.nested_tests_folder`).
+  When init cannot tell whether the repo is private (no `gh`, a failed `gh`, or no remote), it writes `promote.include_name: false` and says why in `include_name_why`.
+  When it finds no module, it says why in `modules_why`.
   `worktrees:` may be a path or a block with `path`, `base`, `setup` and `teardown`; `{worktree}` is substituted already shell-quoted.
 - This repo's suite runs through `tests/run.py --shard i/n --jobs k` (standard library; unittest output, one process per job, each printed in turn).
   It fails, naming the file, when a `test_*.py` gives no test, and when fewer tests ran than were collected.
