@@ -1741,11 +1741,8 @@ def detect_tests(root):
     if runners:
         pick = runners[has_dir.index(True)] if True in has_dir else runners[0]
         return pick["command"], paths, runners
-    if os.path.isdir(os.path.join(root, "tests")):
+    if os.path.isdir(os.path.join(root, "tests")) or unittest_paths != ["tests/**"]:
         return src + unittest_command, unittest_paths, []
-    nested = nested_tests_folder(root)
-    if nested:
-        return src + unittest_command_for(root, nested), [nested + "/**"], []
     return "", ["tests/**", "test/**", "spec/**"], []
 
 
