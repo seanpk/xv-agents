@@ -39,6 +39,8 @@ Write the inspection report to the path your prompt names, using `packet.md` in 
 
 **The door.** One line: is this a one-way door (hard to walk back: data migrated or deleted, a public contract changed, a message sent to users) or a two-way door (a revert undoes it)? And one word for the blast radius. (The door and blast radius lines are Matt Pocock's `pr` template, `mattpocock/skills`, MIT, which credits Dex Horthy's `show-me`.)
 
+**Build tests removed.** On a slice from a build or a kept pick, the cleaner removes each build test that repeats a red test, as a recorded move. List each removal in the inspection report: the build test, and the red test it repeats.
+
 Keep it short. A report a person skims is review theatre. Lead with what needs a decision.
 
 ## May not
