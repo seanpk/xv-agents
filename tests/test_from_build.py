@@ -1676,6 +1676,44 @@ class LateRedLandsTest(FromBuildBase):
                          "the slice worktree is left mid cherry-pick")
 
 
+class TwoPassRedRefLandsAsOneChangeTest(FromBuildBase):
+    """#232 outcome 5: the first pass's red conflicts with the build and the second pass undoes that edit; the red ref
+    lands as one change from the base, not one commit at a time."""
+    CLASH = {"tests/test_red.py": "# the build's own test file\nBUILD_TEST = True\n"}
+    MOVED = "tests/test_red_second.py"
+
+    def two_passes(self):
+        self.make_build(fixed=False, files=self.CLASH)
+        self.open_slice("--from", BUILD)
+        p = self.writer_step()
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertEqual(json.loads(p.stdout)["stop"]["order"], "red_conflicts_with_build")
+        self.xv("record", "answer", "s1", "--by", "pat", "--answer", "run it again", "--next", "test-writer",
+                "--settled", "the red stays on its ref; the next pass starts from it", cwd=self.wt)
+        return self.step("test-writer", FAKE_RED_MOVE_TO=self.MOVED, FAKE_RED_FILES=json.dumps([self.MOVED]),
+                         FAKE_RED_COMMAND="python3 -m unittest tests.test_red_second")
+
+    def test_the_second_pass_does_not_stop_with_red_conflicts_with_build(self):
+        p = self.two_passes()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("red_conflicts_with_build", [s["order"] for s in self.open_stops()])
+        self.assertEqual(self.open_stops(), [])
+
+    def test_the_red_lands_on_the_slice_branch_with_the_build_kept(self):
+        self.two_passes()
+        landed = os.path.join(self.wt, self.MOVED)
+        self.assertTrue(os.path.exists(landed), "the red did not land on the slice branch")
+        self.assertIn("def test_milk_today", open(landed).read())
+        self.assertTrue(os.path.exists(os.path.join(self.wt, MARKER)), "the slice branch lost the build")
+        self.assertEqual(open(os.path.join(self.wt, "tests", "test_red.py")).read(), self.CLASH["tests/test_red.py"])
+        self.assertEqual(sh(["git", "status", "--porcelain", "--untracked-files=no"], self.wt).stdout.strip(), "",
+                         "the slice worktree is left mid cherry-pick")
+
+    def test_the_slice_goes_on_to_the_maker(self):
+        self.two_passes()
+        self.assertEqual(self.record()["next"], "maker")
+
+
 class LandedRedStaysOnceTest(FromBuildBase):
     """#182 outcome 1: a red commit already on the slice branch is not landed again."""
 
