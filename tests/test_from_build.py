@@ -1676,9 +1676,8 @@ class LateRedLandsTest(FromBuildBase):
                          "the slice worktree is left mid cherry-pick")
 
 
-class TwoPassRedRefLandsAsOneChangeTest(FromBuildBase):
-    """#232 outcome 5: the first pass's red conflicts with the build and the second pass undoes that edit; the red ref
-    lands as one change from the base, not one commit at a time."""
+class TwoPassSetup(FromBuildBase):
+    """The two passes of #232 outcome 5; it holds no test, so a subclass re-runs none."""
     CLASH = {"tests/test_red.py": "# the build's own test file\nBUILD_TEST = True\n"}
     MOVED = "tests/test_red_second.py"
 
@@ -1692,6 +1691,11 @@ class TwoPassRedRefLandsAsOneChangeTest(FromBuildBase):
                 "--settled", "the red stays on its ref; the next pass starts from it", cwd=self.wt)
         return self.step("test-writer", FAKE_RED_MOVE_TO=self.MOVED, FAKE_RED_FILES=json.dumps([self.MOVED]),
                          FAKE_RED_COMMAND="python3 -m unittest tests.test_red_second")
+
+
+class TwoPassRedRefLandsAsOneChangeTest(TwoPassSetup):
+    """#232 outcome 5: the first pass's red conflicts with the build and the second pass undoes that edit; the red ref
+    lands as one change from the base, not one commit at a time."""
 
     def test_the_second_pass_does_not_stop_with_red_conflicts_with_build(self):
         p = self.two_passes()
@@ -1712,6 +1716,36 @@ class TwoPassRedRefLandsAsOneChangeTest(FromBuildBase):
     def test_the_slice_goes_on_to_the_maker(self):
         self.two_passes()
         self.assertEqual(self.record()["next"], "maker")
+
+
+class ThirdPassAfterOneChangeLandingTest(TwoPassSetup):
+    """11. (#232) A later pass on a red ref that landed as one change lands too, and leaves uncommitted work alone."""
+    SCRATCH = "pantry/store.py"
+    NOTE = "\n# the maker's uncommitted work\n"
+
+    def third_pass(self):
+        p = self.two_passes()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        path = os.path.join(self.wt, self.SCRATCH)
+        with open(path, "a") as f:
+            f.write(self.NOTE)
+        self.before = open(path).read()
+        return self.step("test-writer", FAKE_RED_MOVE_TO=self.MOVED, FAKE_RED_FILES=json.dumps([self.MOVED]),
+                         FAKE_RED_SECOND_TEST="1", FAKE_RED_COMMAND="python3 -m unittest tests.test_red_second")
+
+    def test_the_third_pass_ends_with_no_open_stop(self):
+        p = self.third_pass()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.open_stops(), [])
+
+    def test_the_third_passes_test_is_on_the_slice_branch(self):
+        self.third_pass()
+        self.assertIn("def test_milk_tomorrow", open(os.path.join(self.wt, self.MOVED)).read())
+
+    def test_the_uncommitted_file_is_unchanged(self):
+        self.third_pass()
+        self.assertEqual(open(os.path.join(self.wt, self.SCRATCH)).read(), self.before)
+        self.assertIn(self.NOTE, self.before)
 
 
 class LandedRedStaysOnceTest(FromBuildBase):

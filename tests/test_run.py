@@ -2886,22 +2886,50 @@ class RedCommandFormNotSetTest(RedCommandFormSetup):
         self.assertEqual(data["red"]["command"], self.FITS)
         self.assertTrue(data["checks"]["test-writer"]["red_fails"])
 
-    def test_a_red_command_that_does_not_fit_the_form_goes_back_to_the_test_writer_with_no_stop(self):
+    def test_a_red_command_in_any_form_goes_on_to_the_maker_with_no_stop(self):
         p = self.writer(self.MISSES)
         self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
         self.assertEqual(self.record()["next"], "maker")
         self.assertEqual(self.record()["red"]["command"], self.MISSES)
 
-    def test_the_same_miss_on_the_next_pass_stops_for_the_person(self):
+    def test_the_same_command_on_the_next_pass_never_stops_for_the_person(self):
         self.assertNotEqual(self.writer(self.MISSES).returncode, 10)
         p = self.writer(self.MISSES)
         self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
         self.assertEqual(self.open_stops(), [])
 
-    def test_a_miss_then_a_fitting_pass_goes_on_and_the_stop_never_fires(self):
-        p = self.writer(self.MISSES)
+    def test_a_pass_then_a_fitting_pass_goes_on_and_no_stop_fires(self):
+        self.writer(self.MISSES)
+        p = self.writer(self.FITS)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
         self.assertEqual(self.record()["next"], "maker")
+        self.assertEqual(self.record()["red"]["command"], self.FITS)
         self.assertEqual(self.open_stops(), [])
+
+
+class DefaultsConfigShowsRedCommandTest(unittest.TestCase):
+    """12. (#209) defaults/config.yml shows `tests.red_command` as a commented example under `tests:`."""
+
+    def tests_section(self):
+        text = open(os.path.join(HOME, "defaults", "config.yml")).read()
+        start = text.index("\ntests:\n") + len("\ntests:\n")
+        rest = text[start:]
+        m = re.search(r"^\S", rest, re.M)
+        return rest[:m.start()] if m else rest
+
+    def test_red_command_is_in_the_tests_section_as_a_commented_example(self):
+        lines = [l for l in self.tests_section().splitlines() if "red_command" in l]
+        self.assertTrue(lines, "no red_command in the tests: section of defaults/config.yml")
+        self.assertTrue(any(re.match(r"\s*#\s*red_command:\s*\S", l) for l in lines), lines)
+        self.assertFalse(any(re.match(r"\s*red_command:", l) for l in lines), "the example must stay commented")
+
+    def test_the_example_names_the_modules_form(self):
+        self.assertIn("{modules}", "\n".join(l for l in self.tests_section().splitlines() if "red_command" in l))
+
+    def test_a_comment_says_a_red_command_that_does_not_fit_goes_back_to_the_test_writer(self):
+        section = self.tests_section()
+        self.assertRegex(section, r"(?is)#[^\n]*(not fit|does not fit|doesn't fit)[^\n]*test writer"
+                                  r"|#[^\n]*test writer[^\n]*(not fit|does not fit|doesn't fit)")
 
 
 class BuildTestsThatRepeatTheRedBriefTest(unittest.TestCase):
