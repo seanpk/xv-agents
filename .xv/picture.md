@@ -32,15 +32,16 @@ Sean Kennedy sits with them.
   `xv init` gives Claude Code agent lines a starter Bash allow list; other harnesses' lines are left as written.
   `xv prompt` shows each Claude Code agent its own line's Bash rules as the commands it may run, with cautions: chain only listed forms, no extra flags in front, no pipe to an unlisted program.
 - 27 modules, all flat Python files: `scripts/*.py` (24) and `evals/{run,grade,report}.py`.
-  `.xv/boundary-all.md` shows 74 edges between them.
+  `.xv/boundary-all.md` shows 75 edges between them.
   `pairing` reaches `packet`, `record`, `spend`, `wall` and `xvlib`.
   `record` and `run` reach `suite`.
   `record` reaches `moves` and `wall`; `run` reaches `moves` through `record`; `moves` reaches `wall` and `xvlib`.
   `run` reaches most of the others: `agentcli`, `boundary`, `orders`, `packet`, `prompt`, `prototypes`, `record`, `retro`, `spend`, `wall` and `xvlib`.
-  `orders` reaches `spend` and `xvlib`.
+  `orders` reaches `names`, `spend` and `xvlib`.
   `record` and `evals/report` reach `spend`.
   `record` reaches `orders`, `packet`, `moves` and `wall`.
-  `names` holds `covered_name_found`, `COVERED_SEPARATOR`, `joined_unsafely`, `MOVE_NOTE` and `move_test_name`, which `record` and `run` import.
+  `names` holds `covered_name_found`, `COVERED_SEPARATOR`, `joined_unsafely`, `misses_red_form`, `red_command_form`, `MOVE_NOTE` and `move_test_name`, which `record` and `run` import.
+  `orders` imports `red_command_form`.
 - `bin/xv` is the only entry point.
   It maps each command name to one script and runs it.
   `init`, `slice`, `run`, `step`, `close` and `guard` all land in `run.py`, the largest script.
@@ -70,6 +71,7 @@ Sean Kennedy sits with them.
   `moves_to_accept` counts moves by file and assertion, except moves marked `expected` (`scripts/orders.py`).
   After every `xv step`, and after `xv record report` for any agent except a scenario on a slice from a build, `record.removals_not_made` looks in the tree for each removal the record names; `removal_not_made` then stops for the originator, naming what is still there.
   After the cleaner, that covers each accepted `slice_only` test, unless the cleaner's report lists it under `kept` with a `why`.
+  On a slice from a build or a kept pick, the cleaner brief removes each build test that repeats a red test as a recorded `--slice-only` move naming the red test, and the inspector lists each removal.
   After any step, it covers each move marked `deleted` whose file is still there, and each move marked `slice_only` or `removal_named` that has a `--line`.
   For a move with a line, the check counts the line's text in the file now, and stops when the count is not lower than it was in the file at the start commit; it names the file, the line number and the text.
   The check on accepted slice-only marks finds a name as any whole word in the file, as before.
@@ -199,6 +201,8 @@ Sean Kennedy sits with them.
   The record holds `build` (`none`, `{kind: exploration, ref, commit}` from `xv slice new --from`, or `{kind: kept_pick, ref, variant, commit}` from `xv prototype pick --keep`) and `build_shared` (`yes` or `no`).
   `--share-build` needs `--from` on `xv slice new`, and `--keep` on `xv prototype pick`.
   A slice from a build also has a git ref, `refs/xv/<id>/red`, which holds its red at the base, and `xv close` deletes it.
+  After a landing with no conflict, the slice also has `refs/xv/<id>/red-landed`, the red ref tip it last landed, and `xv close` deletes it too.
+  `xv slice rebase` moves it with the red ref (`run.move_red_ref`).
   The record keeps the build's commit in `build.commit`, so the slice still finds the build when its ref is deleted.
   In session mode, `xv record report <id> test-writer -` runs `scripts/run.py land-test-writer` in a subprocess, which lands the red, runs it at the base and on the build, takes the wall baseline at the base, and drops the checkout.
   `bin/xv` does not route `land-test-writer`.
@@ -228,18 +232,24 @@ Sean Kennedy sits with them.
   `xv prototype start` refuses once `kind` is not `prototype`.
   `xv close` deletes a kept pick's branch, never a `--from` ref.
   After the maker, a test-writer step checks the red in a temporary detached worktree at `pre_maker_commit`, saved before the maker's first run, with the red files copied from HEAD and `worktrees.setup` run first; in a slice from a build, it runs in the scratch checkout at the base instead.
+  In that case, files that were already uncommitted in the slice worktree before the step do not count against the test writer's `outside_tests` check (`run.pre_step`, `run.post_step`).
   In a slice from a build, the test writer runs in a temporary detached worktree that starts at the tip of `refs/xv/<id>/red` when the base is an ancestor of that tip, and at the base otherwise.
   Unless the build is shared, the agent's record copy has `build: none`, `branch` set to the base, no `prototypes` and no `prototype_sessions`, and no commit that is not an ancestor of the base.
   The red runs there, and the wall baseline is hashed there.
   Its commit moves the ref.
   Every commit on the ref that the slice branch lacks is then cherry-picked onto the slice branch, even on a pass that makes no new commit, so a red that an earlier pass could not land lands once its conflict is cleared.
-  A commit counts as already on the branch when its author time, subject and changed files match one there (`run.land_scratch`).
-  A conflict stops with `red_conflicts_with_build` for the originator.
+  Before any landing, a commit counts as already on the branch when its author time, subject and changed files match one there (`run.land_scratch`).
+  After a landing, every red ref commit after `refs/xv/<id>/red-landed` is a candidate, and none is dropped by that match.
+  When a pick conflicts and later picks remain, the watch lands the net change of the remaining picks as one commit (`run.land_as_one_change`).
+  It stops with `red_conflicts_with_build` for the originator only when that change does not apply either.
   The red then runs on the build, and the maker's prompt names the tests that fail.
   A session test-writer step makes that checkout and names it.
   The next `xv step test-writer` or `xv close` drops a checkout that no report landed.
   A red command joined at the top level by anything but `&&` (`;`, `||`, `|`, `&` or a new line, outside quotes) is not run and not kept as the slice's red; the test-writer step stops for the originator (`red_command_joined`), and `next` stays `test-writer`, so the test writer rewrites it with `&&`.
   `xv record report` applies the same rule in session mode, with or without a build (`record.cmd_report`).
+  When `tests.red_command` names a form, such as `cd tests && python3 -m unittest {modules}`, a red command that does not fit it is not run and not kept.
+  The first miss sends the slice back to the test writer with no stop; the same miss on the next pass stops for the originator (`red_command_form`).
+  With no form set, nothing is checked (`names.misses_red_form`).
   A red that fails before any test runs (exit 126 or 127, a runner's own words that a file could not load or no tests were found, or a general error name with no real failing test) stops the test-writer step for the originator (`red_cannot_run`), and `next` stays `test-writer`.
   After the test-writer step, `red_misses_scenario` stops for the originator before the maker when the report lists a `not_covered` outcome, when `red_gaps` lists anything, or when the check cannot read its input: no `## Scenario` heading, `covered` or `not_covered` missing or not a list, `covered` empty, or with an item whose `test` is not one name, a list of non-empty strings, or a string joined with `,` or `;`, or a `covered` name that matches no whole word in any red file.
   In a slice from a build, the coverage check and the flags check read each red file from the red ref, and read every file that any red on the ref changed (`run.red_file_texts`).
@@ -252,8 +262,11 @@ Sean Kennedy sits with them.
   The inspector reads those log lines and says in the inspection report whether the file change is there and in the right place.
   An outcome that starts with a number matches by that number, so "7", "7. A line" and "7. A line." are one outcome (`run.settled_outcome_numbers`).
   An answer that names an outcome with `xv record answer --no-test <N>` settles N, even when it sends the slice back; the flag repeats.
-  `--no-test` refuses a value that does not start with an outcome number.
+  `--no-test` refuses a number or words that name no outcome in the open stop, and the refusal lists the stop's outcomes (`record.outcome_named`).
+  A number matches an outcome's leading number; words match an outcome's words, ignoring case and a final full stop.
+  Words settle an unnumbered outcome for later passes (`run.settled_outcome_words`).
   On a later scenario pass, the coverage kept from earlier passes (`checks.scenario.covered_kept`) is added to the report's `covered` before the check, except when the record's `next` is `maker` (a pass that went on to the maker ends the run), so an empty `covered` does not stop when something was kept; each kept name is checked again against the red files.
+  A kept entry is dropped when this pass covers the same outcome number and a kept test name is in no red file (`run.with_kept_covered`).
   A record written before the rename keeps its kept outcomes under `covers_kept`, and the check reads them when `covered_kept` is empty or missing (`scripts/run.py:1119`).
   A `covered` name whose last part is a test that the cleaner removed by a recorded `--slice-only` move does not stop.
   The test is found as a whole word in the move's `line_text`, or, for a move recorded before `--line`, read from its assertion with `names.move_test_name`.
