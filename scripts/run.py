@@ -599,7 +599,7 @@ def move_red_ref(root, data, old_base, onto):
         if p.returncode != 0:
             return f"{ref} conflicts with {onto[:10]}: " + (p.stdout + p.stderr).strip()[-300:]
         git(["update-ref", ref, git(["rev-parse", "HEAD"], scratch).strip()], root)
-        landed_ref = "refs/xv/" + data["id"] + "/red-landed"  # every commit was kept, so the landed tip keeps its place
+        landed_ref = red_landed_ref(data)  # every commit was kept, so the landed tip keeps its place
         landed = subprocess.run(["git", "rev-parse", "--verify", "-q", landed_ref + "^{commit}"], cwd=root,
                                 capture_output=True, text=True).stdout.strip()
         if landed and subprocess.run(["git", "merge-base", "--is-ancestor", landed, held], cwd=root).returncode == 0:
@@ -1044,6 +1044,10 @@ def red_ref(data):
     return "refs/xv/" + data["id"] + "/red"
 
 
+def red_landed_ref(data):
+    return "refs/xv/" + data["id"] + "/red-landed"
+
+
 def red_held(root, data, base):
     """The tip of the red ref when it sits on `base`, else None."""
     held = subprocess.run(["git", "rev-parse", "--verify", "-q", red_ref(data) + "^{commit}"],
@@ -1116,7 +1120,7 @@ def land_scratch(root, scratch, data, config, report):
             on_branch = {}
             for _, key in commits(f"{data['base']}..HEAD"):
                 on_branch[key] = on_branch.get(key, 0) + 1
-            landed_ref = "refs/xv/" + data["id"] + "/red-landed"
+            landed_ref = red_landed_ref(data)
             last_landed = subprocess.run(["git", "rev-parse", "--verify", "--quiet", landed_ref], cwd=root,
                                          capture_output=True, text=True).stdout.strip()
             if last_landed and subprocess.run(["git", "merge-base", "--is-ancestor", last_landed, held],
@@ -1672,7 +1676,7 @@ def close(slice_id, why=None, shape=None):
     # the slice's red ref and any test-writer checkout nobody reported on go with it: a new slice with the same
     # id and base would otherwise start its first pass from this slice's red
     git(["update-ref", "-d", red_ref(data)], root, check=False)
-    git(["update-ref", "-d", "refs/xv/" + data["id"] + "/red-landed"], root, check=False)
+    git(["update-ref", "-d", red_landed_ref(data)], root, check=False)
     drop_session_scratch(root, slice_id)
     build = data.get("build") if isinstance(data.get("build"), dict) else {}
     if build.get("kind") == "kept_pick" and build.get("commit"):
