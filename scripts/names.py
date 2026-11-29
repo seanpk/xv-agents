@@ -38,10 +38,15 @@ def covered_name_found(name, files):
     return False
 
 
+def red_command_form(config):
+    """The form `tests.red_command` names in the config, or None."""
+    return ((config or {}).get("tests") or {}).get("red_command")
+
+
 def misses_red_form(command, config):
     """True when `tests.red_command` names a form, such as `cd tests && python3 -m unittest {modules}`, and the
     command does not fit it. `{modules}` stands for one or more words; no form set fits every command."""
-    form = ((config or {}).get("tests") or {}).get("red_command")
+    form = red_command_form(config)
     if not form or not isinstance(form, str) or not command:
         return False
     pattern = r"\s+".join(r"\S+(?:\s+\S+)*" if w == "{modules}" else re.escape(w) for w in form.split())
