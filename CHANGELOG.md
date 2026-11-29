@@ -2,7 +2,7 @@
 
 Every change to a brief, a may-not list, a standing order, or a check an agent is judged by, with who agreed it. A change to an agent is Decide from evidence: two people, written down short. A version line without two names is a draft.
 
-## Unreleased
+## 0.6.6, 2026-11-29
 
 - `xv init` fits a new repo, and the `xv-init` brief says more (#219, #221, #76, #79, #218, #222, decided by Sean Kennedy). Init guesses `python3 -m unittest discover -s tests` and adds `-t .` only when `tests/` has an `__init__.py`; with no tests at the default paths it looks for `test_*.py` below the code and guesses that folder's command and `tests.paths`. An executable file with a Python shebang and no extension counts as a module, and a count of 0 says why in `modules_why`. An executable file with a Python shebang and no extension is a module in every boundary diagram too, so a slice that changes one shows it. When init cannot tell whether the repo is private it writes `promote.include_name: false` and says why in `include_name_why`. The brief says where each promote setting lives and what reads it, gives an example description, offers an empty `promote.attribution`, tells the person to seed code, add one passing test and make a first commit before `xv init`, and holds the picture to what the tools do not force, what does not go stale, and choices with a real other option, in the outsider read and the interview. `xv wall install-hook` says the hook becomes a tracked file when `core.hooksPath` is inside the repo, and the brief says to commit or exclude it. It moves no position on xtremevibing.com.
 
