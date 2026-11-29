@@ -599,6 +599,12 @@ def move_red_ref(root, data, old_base, onto):
         if p.returncode != 0:
             return f"{ref} conflicts with {onto[:10]}: " + (p.stdout + p.stderr).strip()[-300:]
         git(["update-ref", ref, git(["rev-parse", "HEAD"], scratch).strip()], root)
+        landed_ref = "refs/xv/" + data["id"] + "/red-landed"  # every commit was kept, so the landed tip keeps its place
+        landed = subprocess.run(["git", "rev-parse", "--verify", "-q", landed_ref + "^{commit}"], cwd=root,
+                                capture_output=True, text=True).stdout.strip()
+        if landed and subprocess.run(["git", "merge-base", "--is-ancestor", landed, held], cwd=root).returncode == 0:
+            after = int(git(["rev-list", "--count", f"{landed}..{held}"], root).strip())
+            git(["update-ref", landed_ref, git(["rev-parse", f"HEAD~{after}"], scratch).strip()], root)
     finally:
         drop_scratch(root, scratch)
     return None
@@ -1110,15 +1116,15 @@ def land_scratch(root, scratch, data, config, report):
             on_branch = {}
             for _, key in commits(f"{data['base']}..HEAD"):
                 on_branch[key] = on_branch.get(key, 0) + 1
-            landed_key = "xv." + data["id"] + ".redlanded"
-            last_landed = subprocess.run(["git", "config", "--get", landed_key], cwd=root,
+            landed_ref = "refs/xv/" + data["id"] + "/red-landed"
+            last_landed = subprocess.run(["git", "rev-parse", "--verify", "--quiet", landed_ref], cwd=root,
                                          capture_output=True, text=True).stdout.strip()
             if last_landed and subprocess.run(["git", "merge-base", "--is-ancestor", last_landed, held],
                                               cwd=root).returncode != 0:
                 last_landed = ""
             to_pick = []
             for h, key in commits(f"{last_landed}..{held}" if last_landed else f"{data['base']}..{held}"):  # oldest first
-                if on_branch.get(key):
+                if not last_landed and on_branch.get(key):
                     on_branch[key] -= 1
                 else:
                     to_pick.append(h)
@@ -1131,7 +1137,7 @@ def land_scratch(root, scratch, data, config, report):
                         landed["conflict"] = None
                     break
             if not landed["conflict"]:
-                git(["config", landed_key, held], root)
+                git(["update-ref", landed_ref, held], root)
     finally:
         drop_scratch(root, scratch)
     return landed
@@ -1666,7 +1672,7 @@ def close(slice_id, why=None, shape=None):
     # the slice's red ref and any test-writer checkout nobody reported on go with it: a new slice with the same
     # id and base would otherwise start its first pass from this slice's red
     git(["update-ref", "-d", red_ref(data)], root, check=False)
-    git(["config", "--unset", "xv." + data["id"] + ".redlanded"], root, check=False)
+    git(["update-ref", "-d", "refs/xv/" + data["id"] + "/red-landed"], root, check=False)
     drop_session_scratch(root, slice_id)
     build = data.get("build") if isinstance(data.get("build"), dict) else {}
     if build.get("kind") == "kept_pick" and build.get("commit"):

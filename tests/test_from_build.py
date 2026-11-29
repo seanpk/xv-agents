@@ -1054,7 +1054,7 @@ class SessionTestWriterReportTest(FromBuildBase):
     def test_the_report_keeps_the_red_on_its_ref_at_the_base(self):
         checkout = self.checkout_named(self.writer_step())
         self.write_the_red_and_report(checkout)
-        self.assertEqual(self.red_refs_of_the_slice(), ["refs/xv/s1/red"])
+        self.assertEqual(self.red_refs_of_the_slice(), ["refs/xv/s1/red", "refs/xv/s1/red-landed"])
 
     JOINED = dict(REPORT, red=dict(REPORT["red"], command="python3 -m unittest tests.test_red; true"))
 
@@ -1150,7 +1150,7 @@ class CloseRedRefTest(FromBuildBase):
         p = self.writer_step()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         refs = sh(["git", "for-each-ref", "--format=%(refname)", "refs/xv/s1/"], self.repo).stdout.split()
-        self.assertEqual(refs, ["refs/xv/s1/red"], "the test-writer step kept no red ref")
+        self.assertEqual(refs, ["refs/xv/s1/red", "refs/xv/s1/red-landed"], "the test-writer step kept no red ref")
         self.xv("close", "s1", "--why", "as forecast", cwd=self.wt)
         left = sh(["git", "for-each-ref", "--format=%(refname)", "refs/xv/s1/"], self.repo).stdout.split()
         self.assertEqual(left, [], "close left the red ref")
