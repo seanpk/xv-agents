@@ -1110,8 +1110,13 @@ def land_scratch(root, scratch, data, config, report):
             on_branch = {}
             for _, key in commits(f"{data['base']}..HEAD"):
                 on_branch[key] = on_branch.get(key, 0) + 1
+            landed_key = "xv." + data["id"] + ".redlanded"
+            done = subprocess.run(["git", "config", "--get", landed_key], cwd=root,
+                                  capture_output=True, text=True).stdout.strip()
+            if done and subprocess.run(["git", "merge-base", "--is-ancestor", done, held], cwd=root).returncode != 0:
+                done = ""
             to_pick = []
-            for h, key in commits(f"{data['base']}..{held}"):  # oldest first, so equal keys pair off in order
+            for h, key in commits(f"{done}..{held}" if done else f"{data['base']}..{held}"):  # oldest first
                 if on_branch.get(key):
                     on_branch[key] -= 1
                 else:
@@ -1124,6 +1129,8 @@ def land_scratch(root, scratch, data, config, report):
                     if i < len(to_pick) - 1 and land_as_one_change(root, to_pick[i:], sid):
                         landed["conflict"] = None
                     break
+            if not landed["conflict"]:
+                git(["config", landed_key, held], root)
     finally:
         drop_scratch(root, scratch)
     return landed
@@ -1160,6 +1167,8 @@ def pre_step(agent, root, data, config):
     pre = {}
     if agent == "maker" and not data.get("pre_maker_commit"):
         pre["pre_maker_commit"] = data["pre_maker_commit"] = git(["rev-parse", "HEAD"], root).strip()
+    if agent == "test-writer":
+        pre["dirty"] = changed_files(root, "HEAD")
     if agent == "cleaner":
         sp = os.path.join(root, XV_DIR, "standards.md")
         pre["standards"] = open(sp).read() if os.path.exists(sp) else None
@@ -1190,6 +1199,8 @@ def post_step(agent, root, data, config, head_before, pre, report, landed=None):
     if agent == "test-writer":
         files = changed_files(root, head_before)
         files = [f for f in files if not f.startswith(XV_DIR + "/")]
+        if landed is not None:  # the writer worked in a scratch checkout: work already uncommitted here is not its own
+            files = [f for f in files if f not in (pre.get("dirty") or [])]
         checks["outside_tests"] = [f for f in files if not match_any(f, tests)]
         red = data.get("red") or {}
         reported = (report.get("red") or {}).get("command")
@@ -1654,6 +1665,7 @@ def close(slice_id, why=None, shape=None):
     # the slice's red ref and any test-writer checkout nobody reported on go with it: a new slice with the same
     # id and base would otherwise start its first pass from this slice's red
     git(["update-ref", "-d", red_ref(data)], root, check=False)
+    git(["config", "--unset", "xv." + data["id"] + ".redlanded"], root, check=False)
     drop_session_scratch(root, slice_id)
     build = data.get("build") if isinstance(data.get("build"), dict) else {}
     if build.get("kind") == "kept_pick" and build.get("commit"):
