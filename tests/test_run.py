@@ -2799,8 +2799,8 @@ class RedLandsCase(WatchLoopSetup):
         self.assertNotIn("did not cover the grocer share", question)
 
 
-class RedCommandFormTest(RepoCase):
-    """6, 7. (#209) `tests.red_command` names the form of the red command; a miss goes back before it runs."""
+class RedCommandFormSetup(RepoCase):
+    """The setup the red-command-form tests share; it holds no tests, so a subclass re-runs none."""
 
     FORM = "cd tests && python3 -m unittest {modules}"
     FITS = "cd tests && python3 -m unittest test_red"
@@ -2833,6 +2833,10 @@ class RedCommandFormTest(RepoCase):
 
     def open_stops(self):
         return [s for s in self.record()["stops"] if s.get("answer") is None]
+
+
+class RedCommandFormTest(RedCommandFormSetup):
+    """6, 7. (#209) `tests.red_command` names the form of the red command; a miss goes back before it runs."""
 
     def test_a_red_command_that_does_not_fit_the_form_goes_back_to_the_test_writer_with_no_stop(self):
         before = self.record().get("red")
@@ -2869,10 +2873,18 @@ class RedCommandFormTest(RepoCase):
         self.assertEqual(self.open_stops(), [])
 
 
-class RedCommandFormNotSetTest(RedCommandFormTest):
+class RedCommandFormNotSetTest(RedCommandFormSetup):
     """7. With `tests.red_command` not set, nothing changes."""
 
     form = None
+
+    def test_a_red_command_that_fits_the_form_goes_on_to_the_maker(self):
+        p = self.writer(self.FITS)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        data = self.record()
+        self.assertEqual(data["next"], "maker")
+        self.assertEqual(data["red"]["command"], self.FITS)
+        self.assertTrue(data["checks"]["test-writer"]["red_fails"])
 
     def test_a_red_command_that_does_not_fit_the_form_goes_back_to_the_test_writer_with_no_stop(self):
         p = self.writer(self.MISSES)
