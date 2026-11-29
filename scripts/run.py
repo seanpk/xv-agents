@@ -1111,12 +1111,13 @@ def land_scratch(root, scratch, data, config, report):
             for _, key in commits(f"{data['base']}..HEAD"):
                 on_branch[key] = on_branch.get(key, 0) + 1
             landed_key = "xv." + data["id"] + ".redlanded"
-            done = subprocess.run(["git", "config", "--get", landed_key], cwd=root,
-                                  capture_output=True, text=True).stdout.strip()
-            if done and subprocess.run(["git", "merge-base", "--is-ancestor", done, held], cwd=root).returncode != 0:
-                done = ""
+            last_landed = subprocess.run(["git", "config", "--get", landed_key], cwd=root,
+                                         capture_output=True, text=True).stdout.strip()
+            if last_landed and subprocess.run(["git", "merge-base", "--is-ancestor", last_landed, held],
+                                              cwd=root).returncode != 0:
+                last_landed = ""
             to_pick = []
-            for h, key in commits(f"{done}..{held}" if done else f"{data['base']}..{held}"):  # oldest first
+            for h, key in commits(f"{last_landed}..{held}" if last_landed else f"{data['base']}..{held}"):  # oldest first
                 if on_branch.get(key):
                     on_branch[key] -= 1
                 else:
