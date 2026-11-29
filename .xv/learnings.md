@@ -18,6 +18,14 @@ An entry with three or more sightings that still splits people is marked `(watch
 
 ## Open
 
+### 2026-11-29: A brief's report-block example must not copy a value that triggers an exemption
+- added: 2026-11-29 by Sean Kennedy
+- from: 2026-11-27-changelog-at-merge, inspector at 2026-11-28T18:46:09 ("the report block's example checks is the one listed slice-only file"), fixed in pairing 2 at 18:50:19
+- miss: The test writer brief's example for `not_covered.checks` named `CHANGELOG.md`, the one file that skips the stop, so a copied example would have skipped it. The inspector caught it only on the re-pass after the first pairing. One sighting. A check could be a test that no brief example uses a value from `tests.slice_only_files`; wait for a second sighting before building it.
+- rule: A brief's report-block example must not copy a value that triggers an exemption
+- seen: [seanpk/xv-agents@2026-11-29]
+
+
 ### 2026-11-27: The counts file records one slice-only rule under seven phrasings
 - added: 2026-11-27 by Sean Kennedy
 - from: 2026-11-25-test-remove, `.xv/retro/2026-11-27.counts.json`: seven rows ("slice-only test removal (recorded move)", "slice_only: removed slice-only test, recorded move", and five more), each `fired: 1`, `overridden: 0`
@@ -32,6 +40,7 @@ An entry with three or more sightings that still splits people is marked `(watch
 - miss: The slice had no moved tests and the inspector reported "expected_moves 0 added". The packet still omitted the field, and the slice stopped on it. It was seen once and no check holds it yet. A person can see whether a second slice repeats it. If it does, it is a check: the packet writer or `xv record` defaults the field to 0 when no move is recorded.
 - rule: `expected_moves` was missing from the packet's front matter
 - seen: [seanpk/xv-agents@2026-11-27]
+- shared: seanpk/xv-agents#229
 
 
 ### 2026-11-25: The `unrecorded_move` stop fires on a test helper the scenario agent had to edit
@@ -52,10 +61,10 @@ An entry with three or more sightings that still splits people is marked `(watch
 
 ### 2026-11-19: A rebase puts a slice's CHANGELOG line under the newest release heading
 - added: 2026-11-19 by Sean Kennedy
-- from: 2026-11-19-wall-keep, `xv slice rebase` onto v0.5.1 (commit 07af240), then the watch's fix commit 745db5f ("Keep the slice's CHANGELOG line under Unreleased after the rebase")
+- from: 2026-11-19-wall-keep, `xv slice rebase` onto v0.5.1 (commit 07af240), then the watch's fix commit 745db5f ("Keep the slice's CHANGELOG line under Unreleased after the rebase"); 2026-11-27-changelog-at-merge, `moves_to_accept` answer at 2026-11-28T18:37:14 ("the CHANGELOG line sits under released 0.6.5"); the inspector at 18:46:09 confirms it is under Unreleased after pairing 1
 - miss: The release had renamed `## Unreleased` to `## 0.5.1, 2026-11-19` on main. The rebase kept the slice's line, but under the 0.5.1 heading, so it would have shipped listed as a 0.5.1 change. The watch moved it back by hand before the PR. Sean asked for it to be recorded to prioritize later.
 - rule: A rebase puts a slice's CHANGELOG line under the newest release heading
-- seen: [seanpk/xv-agents@2026-11-19]
+- seen: [seanpk/xv-agents@2026-11-19, seanpk/xv-agents@2026-11-29]
 
 
 ### 2026-11-19: The guardian counts a slice-only removal as an expected move
