@@ -2,6 +2,12 @@
 
 Every change to a brief, a may-not list, a standing order, or a check an agent is judged by, with who agreed it. A change to an agent is Decide from evidence: two people, written down short. A version line without two names is a draft.
 
+## Unreleased
+
+- Docs only; no brief, may-not list, standing order or check changed.
+  - The README installs from a release tag and upgrades by checking out the next one, so a person gets a release and its patches, not the next version's work on `main`.
+  - `RELEASING.md` says how a release is cut, and how a patch reaches a release line, such as `release/0.6`, while `main` holds the next version.
+
 ## 0.6.8, 2026-11-29
 
 - A test of a brief, a may-not line, or a rule in `docs/core.md` stays on the wall (#246, decided by Sean Kennedy).
