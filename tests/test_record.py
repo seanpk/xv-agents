@@ -2672,7 +2672,7 @@ class RecordStateTest(RepoCase):
         self.assertEqual(self.slice_only(wt), [("tests/test_a.py", "test_one_time_wording")])
 
     # 3. `xv record packet` runs the packet checks `xv step` runs
-    def test_record_packet_stops_when_the_packets_expected_moves_differs_from_the_record(self):
+    def test_record_packet_corrects_the_packets_expected_moves_and_does_not_stop(self):
         wt = self.inspector_slice()
         self.packet(wt, expected="2")
         self.assertNotIn("expected_moves_wrong", self.open_stops(wt))

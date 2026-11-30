@@ -23,7 +23,7 @@ Nothing else. Do not read the source to size the work; the guide is the evidence
 A token count means something only within one model. So forecast per key, where the key is the harness and the model.
 
 1. For each key that will do work on this slice, take the rows in the guide with the same key. Ignore rows with any other key, even the same model on a different harness.
-2. Pick the rows most like this slice: same kind, a similar scenario, a similar shape. Say which rows you used.
+2. Pick the rows most like this slice: same kind, a similar scenario, a similar shape. Before you use the actuals, add a slice's "after amendment" rows to that slice's earlier rows with the same harness and model, so an amended slice counts as one slice with its whole spend. Say which rows you used.
 3. Forecast tokens, turns, and dollars where the rows have them, from those rows. Use the actuals, not the old forecasts.
 4. Where a key has no rows, say "no history for <key>" and leave its numbers null. Do not borrow numbers from another key, and do not invent one. The engineer sets the first budget by hand.
 5. Forecast the shape change and its breadth: `none`, `narrow`, or `wide`, with one line on what you expect to move.
