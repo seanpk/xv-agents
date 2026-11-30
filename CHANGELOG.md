@@ -2,7 +2,7 @@
 
 Every change to a brief, a may-not list, a standing order, or a check an agent is judged by, with who agreed it. A change to an agent is Decide from evidence: two people, written down short. A version line without two names is a draft.
 
-## Unreleased
+## 0.6.7, 2026-11-29
 
 - The red lands without stops a person must wave through (#225, #224, #232, #209, #238, decided by Sean Kennedy).
   - A kept `covered` entry is dropped when a later pass covers the same outcome number with a test no red file has.
