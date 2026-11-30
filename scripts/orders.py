@@ -17,6 +17,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from names import red_command_form  # noqa: E402
 from spend import budget_state  # noqa: E402
 from xvlib import XVError, agent_name, die, emit, load_config, read_doc, record_path, repo_root, slice_root  # noqa: E402
 
@@ -172,6 +173,11 @@ def evaluate(data, after, config):
             out.append(fire("red_command_joined", "originator",
                             f"The red command `{checks['red_joined_unsafely']}` joins its runners with something other than `&&`, "
                             "so only the last one's exit code counts. The test writer will rewrite it, joining the runners with `&&`."))
+        if checks.get("red_form_miss") and miss_run(data, "red_command_form", after).get("red_command_form"):
+            out.append(fire("red_command_form", "originator",
+                            f"The red command `{checks['red_form_miss']}` does not fit `tests.red_command` in "
+                            f"`.xv/config.yml` (`{red_command_form(config)}`), and the "
+                            "test writer wrote it again after a send-back. Fix the command or the form."))
         if checks.get("red_cannot_run"):
             out.append(fire("red_cannot_run", "originator",
                             "The red command cannot run: it failed before any test ran (" + checks["red_cannot_run"]
@@ -420,7 +426,12 @@ def evaluate(data, after, config):
                         + unfinished(data)))
 
     if not any(f["blocking"] for f in out):
-        if after == "test-writer" and checks.get("missed_outcomes"):
+        if after == "test-writer" and checks.get("red_form_miss"):
+            out.append(fire("red_command_form", "watch",
+                            f"The red command `{checks['red_form_miss']}` does not fit `tests.red_command` "
+                            f"(`{red_command_form(config)}`); write it in that form.",
+                            blocking=False, sendback={"to": "test-writer", "misses": ["red_command_form"]}))
+        elif after == "test-writer" and checks.get("missed_outcomes"):
             outcomes = sorted({str(p) for p in checks["missed_outcomes"]})
             out.append(fire("report_misses_outcome", "watch",
                             "These outcomes are in neither covered nor not_covered; put each in `covered` or `not_covered` "

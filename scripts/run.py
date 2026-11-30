@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agentcli  # noqa: E402
 import orders  # noqa: E402
 import prompt as promptlib  # noqa: E402
-from names import COVERED_SEPARATOR, covered_name_found, joined_unsafely, move_test_name  # noqa: E402,F401
+from names import COVERED_SEPARATOR, covered_name_found, joined_unsafely, misses_red_form, move_test_name  # noqa: E402,F401
 from xvlib import names_test  # noqa: E402
 import record  # noqa: E402
 import spend as spendlib  # noqa: E402
@@ -599,6 +599,12 @@ def move_red_ref(root, data, old_base, onto):
         if p.returncode != 0:
             return f"{ref} conflicts with {onto[:10]}: " + (p.stdout + p.stderr).strip()[-300:]
         git(["update-ref", ref, git(["rev-parse", "HEAD"], scratch).strip()], root)
+        landed_ref = red_landed_ref(data)  # every commit was kept, so the landed tip keeps its place
+        landed = subprocess.run(["git", "rev-parse", "--verify", "-q", landed_ref + "^{commit}"], cwd=root,
+                                capture_output=True, text=True).stdout.strip()
+        if landed and subprocess.run(["git", "merge-base", "--is-ancestor", landed, held], cwd=root).returncode == 0:
+            after = int(git(["rev-list", "--count", f"{landed}..{held}"], root).strip())
+            git(["update-ref", landed_ref, git(["rev-parse", f"HEAD~{after}"], scratch).strip()], root)
     finally:
         drop_scratch(root, scratch)
     return None
@@ -886,7 +892,7 @@ def step(agent, slice_id, review_again=False):
         body = accept_listed_marks(data, body, config)
         body = log_listed_outcomes(report, body, config)
     reported = ((report or {}).get("red") or {}).get("command") if agent == "test-writer" else None
-    if reported and joined_unsafely(reported):
+    if red_refused(reported, config):
         data["red"] = red_before  # a refused red is not kept: the maker is never handed it
     record.save(path, data, body)  # the wall reads moved_tests from disk: the report's moves must be there
     landed = land_scratch(root, scratch, data, config, report or {}) if scratch else None
@@ -1038,6 +1044,10 @@ def red_ref(data):
     return "refs/xv/" + data["id"] + "/red"
 
 
+def red_landed_ref(data):
+    return "refs/xv/" + data["id"] + "/red-landed"
+
+
 def red_held(root, data, base):
     """The tip of the red ref when it sits on `base`, else None."""
     held = subprocess.run(["git", "rev-parse", "--verify", "-q", red_ref(data) + "^{commit}"],
@@ -1055,13 +1065,33 @@ def off_the_base(root, data, token):
         ["git", "merge-base", "--is-ancestor", p.stdout.strip(), data["base"]], cwd=root).returncode != 0
 
 
+def red_refused(reported, config):
+    """A reported red command the watch does not run: it joins its runners unsafely, or misses `tests.red_command`."""
+    return bool(reported) and (joined_unsafely(reported) or misses_red_form(reported, config))
+
+
+def land_as_one_change(root, to_pick, sid):
+    """Land the net change of the passes still to land as one commit; True when it applied cleanly."""
+    patch = subprocess.run(["git", "diff", "--binary", f"{to_pick[0]}^", to_pick[-1]], cwd=root,
+                           capture_output=True, text=True).stdout
+    # `git apply` changes nothing when it fails, so a failed landing has nothing to undo, and uncommitted work stays
+    if not patch.strip() or subprocess.run(["git", "apply", "--index", "-"], cwd=root, input=patch,
+                                           capture_output=True, text=True).returncode != 0:
+        return False
+    if subprocess.run(["git", "commit", "-q", "--no-verify", "-m", f"xv({sid}): red"], cwd=root,
+                      capture_output=True, text=True).returncode != 0:
+        subprocess.run(["git", "apply", "-R", "--index", "-"], cwd=root, input=patch, capture_output=True, text=True)
+        return False
+    return True
+
+
 def land_scratch(root, scratch, data, config, report):
     """Run the red on the base, take the wall baseline there, and cherry-pick the agent's red onto the slice branch."""
     landed = {"base_run": None, "wall": None, "conflict": None}
     try:
         red = data.get("red") or {}
         reported = (report.get("red") or {}).get("command")
-        if red.get("command") and not (reported and joined_unsafely(reported)):
+        if red.get("command") and not red_refused(reported, config):
             landed["base_run"] = shell(red["command"], scratch, 600)
         import wall
         landed["wall"] = (wall.baseline(scratch, data["id"], config),
@@ -1088,18 +1118,29 @@ def land_scratch(root, scratch, data, config, report):
             on_branch = {}
             for _, key in commits(f"{data['base']}..HEAD"):
                 on_branch[key] = on_branch.get(key, 0) + 1
+            landed_ref = red_landed_ref(data)
+            last_landed = subprocess.run(["git", "rev-parse", "--verify", "--quiet", landed_ref], cwd=root,
+                                         capture_output=True, text=True).stdout.strip()
+            if last_landed and subprocess.run(["git", "merge-base", "--is-ancestor", last_landed, held],
+                                              cwd=root).returncode != 0:
+                last_landed = ""
             to_pick = []
-            for h, key in commits(f"{data['base']}..{held}"):  # oldest first, so equal keys pair off in order
-                if on_branch.get(key):
+            for h, key in commits(f"{last_landed}..{held}" if last_landed else f"{data['base']}..{held}"):  # oldest first
+                if not last_landed and on_branch.get(key):
                     on_branch[key] -= 1
                 else:
                     to_pick.append(h)
-            for pick in to_pick:
+            for i, pick in enumerate(to_pick):
                 p = subprocess.run(["git", "cherry-pick", pick], cwd=root, capture_output=True, text=True)
                 if p.returncode != 0:
                     landed["conflict"] = (p.stdout + p.stderr).strip()[-800:]
                     subprocess.run(["git", "cherry-pick", "--abort"], cwd=root, capture_output=True)
+                    if i < len(to_pick) - 1 and land_as_one_change(root, to_pick[i:], sid):
+                        landed["conflict"] = None
                     break
+                git(["update-ref", landed_ref, pick], root)  # a later conflict does not pick this commit again
+            if not landed["conflict"]:
+                git(["update-ref", landed_ref, held], root)
     finally:
         drop_scratch(root, scratch)
     return landed
@@ -1136,6 +1177,8 @@ def pre_step(agent, root, data, config):
     pre = {}
     if agent == "maker" and not data.get("pre_maker_commit"):
         pre["pre_maker_commit"] = data["pre_maker_commit"] = git(["rev-parse", "HEAD"], root).strip()
+    if agent == "test-writer":
+        pre["dirty"] = changed_files(root, "HEAD")
     if agent == "cleaner":
         sp = os.path.join(root, XV_DIR, "standards.md")
         pre["standards"] = open(sp).read() if os.path.exists(sp) else None
@@ -1166,12 +1209,17 @@ def post_step(agent, root, data, config, head_before, pre, report, landed=None):
     if agent == "test-writer":
         files = changed_files(root, head_before)
         files = [f for f in files if not f.startswith(XV_DIR + "/")]
+        if landed is not None:  # the writer worked in a scratch checkout: work already uncommitted here is not its own
+            files = [f for f in files if f not in (pre.get("dirty") or [])]
         checks["outside_tests"] = [f for f in files if not match_any(f, tests)]
         red = data.get("red") or {}
         reported = (report.get("red") or {}).get("command")
         if reported and joined_unsafely(reported):
             checks["red_fails"] = None
             checks["red_joined_unsafely"] = reported
+        elif reported and misses_red_form(reported, config):
+            checks["red_fails"] = None
+            checks["red_form_miss"] = reported
         elif red.get("command"):
             # a slice from a build: the red ran on the base, in the agent's checkout; now it runs on the build
             code, out = landed["base_run"] if landed else red_run(root, data, red, config)
@@ -1207,18 +1255,24 @@ def post_step(agent, root, data, config, head_before, pre, report, landed=None):
         earlier = data.get("checks", {}).get("test-writer") or {}
         # a record written before the rename keeps its outcomes under `covers_kept`
         report = with_kept_covered(report, (earlier.get("covered_kept") or earlier.get("covers_kept"))
-                                   if data.get("next") != "maker" else None)
+                                   if data.get("next") != "maker" else None,
+                                   red_file_texts(root, data.get("red") or {}, data))
         checks["covered_kept"] = [c for c in report.get("covered") or []
                                   if isinstance(c, dict) and c.get("outcome") and covered_names(c.get("test"))]
         checks["unreadable"] = unreadable_input(root, data, report)
         answered = " ".join(s.get("question") or "" for s in data.get("stops") or []
                             if s.get("order") == "red_misses_scenario" and s.get("answer") and not s.get("sendback"))
         settled_numbers = settled_outcome_numbers(data)
+        settled_words = settled_outcome_words(data)
         checks["not_covered"] = [n for n in (report.get("not_covered") or []) if isinstance(n, dict)
                                  and f"did not cover {n.get('outcome')}:" not in answered
                                  and outcome_number(n.get("outcome")) not in settled_numbers
+                                 and norm(n.get("outcome")).rstrip(". ") not in settled_words
                                  and not checks_only_listed_files(n.get("checks"), config)]
         checks["missed_outcomes"] = missed_outcomes(root, data, report)
+        if checks.get("red_form_miss"):  # the red goes back before it is read: nothing else to ask yet
+            checks["unreadable"], checks["not_covered"], checks["missed_outcomes"] = [], [], []
+            checks["red_gaps"] = []
         if landed:  # the wall hashes the test files at the base, not at the build
             wb, wall_text = landed["wall"]
             import wall
@@ -1279,13 +1333,19 @@ def norm(text):
     return " ".join(re.sub(r"[`*_]", "", str(text)).lower().split())
 
 
-def with_kept_covered(report, kept):
-    """The coverage from the earlier passes stays: add each kept outcome the report does not name again."""
+def with_kept_covered(report, kept, files=None):
+    """The coverage from the earlier passes stays: add each kept outcome the report does not name again.
+    A kept entry whose outcome number this pass covers again, and whose test no red file has now, is dropped."""
     covered = report.get("covered")
     if not kept or not isinstance(covered, list):
         return report
     named = {norm(c.get("outcome")) for c in covered if isinstance(c, dict) and c.get("outcome")}
-    return dict(report, covered=covered + [c for c in kept if norm(c["outcome"]) not in named])
+    numbers = {outcome_number(c.get("outcome")) for c in covered if isinstance(c, dict)} - {None}
+
+    def replaced(c):
+        return (files is not None and outcome_number(c["outcome"]) in numbers
+                and not all(covered_name_found(n, files) for n in covered_names(c.get("test"))))
+    return dict(report, covered=covered + [c for c in kept if norm(c["outcome"]) not in named and not replaced(c)])
 
 
 def missed_outcomes(root, data, report):
@@ -1373,6 +1433,12 @@ def settled_outcome_numbers(data):
             if outcome_number(n):
                 nums.add(outcome_number(n))
     return nums
+
+
+def settled_outcome_words(data):
+    """The words of not-covered outcomes with no number that a person settled with --no-test."""
+    return {norm(n).rstrip(". ") for s in data.get("stops") or [] if s.get("answer")
+            for n in s.get("no_test") or [] if not outcome_number(n)}
 
 
 def scenario_red_gaps(root, data, red):
@@ -1609,6 +1675,7 @@ def close(slice_id, why=None, shape=None):
     # the slice's red ref and any test-writer checkout nobody reported on go with it: a new slice with the same
     # id and base would otherwise start its first pass from this slice's red
     git(["update-ref", "-d", red_ref(data)], root, check=False)
+    git(["update-ref", "-d", red_landed_ref(data)], root, check=False)
     drop_session_scratch(root, slice_id)
     build = data.get("build") if isinstance(data.get("build"), dict) else {}
     if build.get("kind") == "kept_pick" and build.get("commit"):

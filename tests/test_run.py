@@ -2683,5 +2683,284 @@ class ClaudeWholeRunReportTest(RepoCase):
         self.assertEqual(json.loads(p.stdout)["stop"]["order"], "no_report")
 
 
+class RedLandsCase(WatchLoopSetup):
+    """The red lands without stops a person must wave through (#225, #224): the test-writer step, with a stand-in agent."""
+
+    def writer(self, **env):
+        from unittest import mock
+        with mock.patch.dict(os.environ, env):
+            return self.xv("step", "test-writer", "s1", cwd=self.wt, check=False)
+
+    def open_stops(self):
+        return [s for s in self.record()["stops"] if s.get("answer") is None]
+
+    def count_red_misses(self):
+        return [s["order"] for s in self.record()["stops"]].count("red_misses_scenario")
+
+    def not_covered(self, *outcomes):
+        return json.dumps([{"outcome": o, "why": "no seam"} for o in outcomes])
+
+    def stop_on_not_covered(self, *outcomes):
+        self.xv("step", "forecaster", "s1", cwd=self.wt)
+        p = self.writer(FAKE_NOT_COVERED=self.not_covered(*outcomes))
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        return p
+
+    def answer(self, *flags, check=False):
+        return self.xv("record", "answer", "s1", "--by", "pat", "--answer", "none needed", "--next", "test-writer",
+                       "--settled", "That outcome has no test.", *flags, cwd=self.wt, check=check)
+
+    def covers(self, outcome, test):
+        return json.dumps({"covered": [{"outcome": outcome, "test": test}]})
+
+    CHEESE = {"FAKE_RED_TEXT": "def test_cheese(self): pass"}
+
+    def cheese_then_send_back(self):
+        """Pass one covers outcome 1 with test_cheese and stops on another outcome; a person sends the slice back."""
+        self.xv("step", "forecaster", "s1", cwd=self.wt)
+        p = self.writer(FAKE_NOT_COVERED=self.not_covered("the grocer share"), **self.CHEESE,
+                        FAKE_REPORT_EXTRA=self.covers("1. A household sees cheese.", "test_cheese"))
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.xv("record", "answer", "s1", "--by", "pat", "--answer", "go again", "--next", "test-writer",
+                "--settled", "Pat said to cover the grocer share.", cwd=self.wt)
+
+    # 1. (#225) a kept entry is dropped when a later pass covers its outcome with a test of a new name
+    def test_a_later_pass_that_covers_the_outcome_with_a_new_test_name_does_not_stop_on_the_old_name(self):
+        self.cheese_then_send_back()
+        p = self.writer(FAKE_REPORT_EXTRA=self.covers("1. The household sees cheese on the list.", "test_milk_today"))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.open_stops(), [])
+        self.assertEqual(self.record()["next"], "maker")
+
+    def test_the_kept_entry_for_that_outcome_is_gone_from_the_record(self):
+        self.cheese_then_send_back()
+        self.writer(FAKE_REPORT_EXTRA=self.covers("1. The household sees cheese on the list.", "test_milk_today"))
+        kept = self.record()["checks"]["test-writer"]["covered_kept"]
+        self.assertEqual([c for c in kept if "test_cheese" in json.dumps(c["test"])], [])
+        self.assertEqual(self.record()["checks"]["test-writer"]["unreadable"], [])
+
+    # 2. a kept entry whose test is still in a red file stays kept
+    def test_a_kept_entry_whose_test_is_still_in_a_red_file_stays_kept(self):
+        self.cheese_then_send_back()
+        p = self.writer(**self.CHEESE, FAKE_REPORT_EXTRA=self.covers("2. A household sees milk.", "test_milk_today"))
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        kept = self.record()["checks"]["test-writer"]["covered_kept"]
+        self.assertEqual([c["outcome"] for c in kept if "test_cheese" in json.dumps(c["test"])],
+                         ["1. A household sees cheese."])
+
+    # 3. (#224) --no-test N refuses when no outcome in the open stop starts with N
+    def test_no_test_for_a_number_no_outcome_starts_with_is_refused_and_lists_the_outcomes(self):
+        self.stop_on_not_covered("7. A line in CHANGELOG.md", "8. A line in README.md")
+        p = self.answer("--no-test", "9")
+        self.assertNotEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("7. A line in CHANGELOG.md", p.stderr)
+        self.assertIn("8. A line in README.md", p.stderr)
+        self.assertEqual(len(self.open_stops()), 1)
+
+    def test_no_test_for_a_number_that_only_begins_another_number_is_refused(self):
+        self.stop_on_not_covered("17. A line in README.md")
+        p = self.answer("--no-test", "1")
+        self.assertNotEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("17. A line in README.md", p.stderr)
+        self.assertEqual(len(self.open_stops()), 1)
+
+    def test_a_refused_no_test_does_not_settle_the_outcome_it_missed(self):
+        self.stop_on_not_covered("7. A line in CHANGELOG.md")
+        self.answer("--no-test", "9")
+        p = self.writer(FAKE_NOT_COVERED=self.not_covered("7. A line in CHANGELOG.md"))
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+
+    # 4. --no-test "<the outcome's words>" settles an outcome that has no number
+    def test_no_test_with_the_words_of_an_unnumbered_outcome_settles_it_for_a_later_pass(self):
+        self.stop_on_not_covered("the grocer share")
+        p = self.answer("--no-test", "the grocer share")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        before = self.count_red_misses()
+        p = self.writer(FAKE_NOT_COVERED=self.not_covered("the grocer share"))
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertNotIn("did not cover", p.stdout)
+        self.assertEqual(self.count_red_misses(), before)
+
+    def test_no_test_with_words_no_outcome_has_is_refused_and_lists_the_outcomes(self):
+        self.stop_on_not_covered("the grocer share", "the pantry export")
+        p = self.answer("--no-test", "the milk list")
+        self.assertNotEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("the grocer share", p.stderr)
+        self.assertIn("the pantry export", p.stderr)
+        self.assertEqual(len(self.open_stops()), 1)
+
+    def test_settling_one_unnumbered_outcome_by_its_words_leaves_the_other_stopping(self):
+        self.stop_on_not_covered("the grocer share", "the pantry export")
+        self.assertEqual(self.answer("--no-test", "the grocer share").returncode, 0)
+        p = self.writer(FAKE_NOT_COVERED=self.not_covered("the grocer share", "the pantry export"))
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        question = json.loads(p.stdout)["stop"]["question"]
+        self.assertIn("the pantry export", question)
+        self.assertNotIn("did not cover the grocer share", question)
+
+
+class RedCommandFormSetup(RepoCase):
+    """The setup the red-command-form tests share; it holds no tests, so a subclass re-runs none."""
+
+    FORM = "cd tests && python3 -m unittest {modules}"
+    FITS = "cd tests && python3 -m unittest test_red"
+    MISSES = "python3 -m unittest tests.test_red"
+
+    def setUp(self):
+        super().setUp()
+        cfg = os.path.join(self.repo, ".xv", "config.yml")
+        text = open(cfg).read()
+        start, end = text.index("agents:"), text.index("seats:")
+        text = text[:start] + f'agents:\n  default: ["{sys.executable}", "{FAKE}", "{{prompt}}"]\n' + text[end:]
+        if self.form:
+            text = text.replace("tests:\n", f'tests:\n  red_command: "{self.form}"\n', 1)
+        open(cfg, "w").write(text)
+        sh(["git", "commit", "-qam", "fake agents and the red command form"], self.repo)
+        self.wt = self.new_slice("s1", "Milk that runs out today shows as running out soon.")
+        self.xv("record", "set", "s1", "budget", '{"usd": 1}', "--by", "pat", cwd=self.wt)
+        self.xv("step", "forecaster", "s1", cwd=self.wt)
+
+    form = FORM
+
+    def record(self):
+        return json.loads(self.xv("record", "show", "s1", "--json", cwd=self.wt).stdout)
+
+    def writer(self, command):
+        from unittest import mock
+        env = {"FAKE_RED_COMMAND": command, "PYTHONPATH": self.wt}
+        with mock.patch.dict(os.environ, env):
+            return self.xv("step", "test-writer", "s1", cwd=self.wt, check=False)
+
+    def open_stops(self):
+        return [s for s in self.record()["stops"] if s.get("answer") is None]
+
+
+class RedCommandFormTest(RedCommandFormSetup):
+    """6, 7. (#209) `tests.red_command` names the form of the red command; a miss goes back before it runs."""
+
+    def test_a_red_command_that_does_not_fit_the_form_goes_back_to_the_test_writer_with_no_stop(self):
+        before = self.record().get("red")
+        p = self.writer(self.MISSES)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        data = self.record()
+        self.assertEqual(self.open_stops(), [])
+        self.assertEqual(data["next"], "test-writer")
+        self.assertEqual(data.get("red"), before)
+        self.assertNotIn("maker", [s["step"] for s in data["spend"]])
+
+    def test_the_same_miss_on_the_next_pass_stops_for_the_person(self):
+        self.writer(self.MISSES)
+        p = self.writer(self.MISSES)
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        stop = json.loads(p.stdout)["stop"]
+        self.assertEqual(stop["seat"], "originator")
+        self.assertIn(self.MISSES, stop["question"])
+        self.assertNotIn("maker", [s["step"] for s in self.record()["spend"]])
+
+    def test_a_red_command_that_fits_the_form_goes_on_to_the_maker(self):
+        p = self.writer(self.FITS)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        data = self.record()
+        self.assertEqual(data["next"], "maker")
+        self.assertEqual(data["red"]["command"], self.FITS)
+        self.assertTrue(data["checks"]["test-writer"]["red_fails"])
+
+    def test_a_miss_then_a_fitting_pass_goes_on_and_the_stop_never_fires(self):
+        self.writer(self.MISSES)
+        p = self.writer(self.FITS)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertEqual(self.record()["next"], "maker")
+        self.assertEqual(self.open_stops(), [])
+
+
+class RedCommandFormNotSetTest(RedCommandFormSetup):
+    """7. With `tests.red_command` not set, nothing changes."""
+
+    form = None
+
+    def test_a_red_command_that_fits_the_form_goes_on_to_the_maker(self):
+        p = self.writer(self.FITS)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        data = self.record()
+        self.assertEqual(data["next"], "maker")
+        self.assertEqual(data["red"]["command"], self.FITS)
+        self.assertTrue(data["checks"]["test-writer"]["red_fails"])
+
+    def test_a_red_command_in_any_form_goes_on_to_the_maker_with_no_stop(self):
+        p = self.writer(self.MISSES)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertEqual(self.record()["next"], "maker")
+        self.assertEqual(self.record()["red"]["command"], self.MISSES)
+
+    def test_the_same_command_on_the_next_pass_never_stops_for_the_person(self):
+        self.assertNotEqual(self.writer(self.MISSES).returncode, 10)
+        p = self.writer(self.MISSES)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertEqual(self.open_stops(), [])
+
+    def test_a_pass_then_a_fitting_pass_goes_on_and_no_stop_fires(self):
+        self.writer(self.MISSES)
+        p = self.writer(self.FITS)
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertEqual(self.record()["next"], "maker")
+        self.assertEqual(self.record()["red"]["command"], self.FITS)
+        self.assertEqual(self.open_stops(), [])
+
+
+class DefaultsConfigShowsRedCommandTest(unittest.TestCase):
+    """12. (#209) defaults/config.yml shows `tests.red_command` as a commented example under `tests:`."""
+
+    def tests_section(self):
+        text = open(os.path.join(HOME, "defaults", "config.yml")).read()
+        start = text.index("\ntests:\n") + len("\ntests:\n")
+        rest = text[start:]
+        m = re.search(r"^\S", rest, re.M)
+        return rest[:m.start()] if m else rest
+
+    def test_red_command_is_in_the_tests_section_as_a_commented_example(self):
+        lines = [l for l in self.tests_section().splitlines() if "red_command" in l]
+        self.assertTrue(lines, "no red_command in the tests: section of defaults/config.yml")
+        self.assertTrue(any(re.match(r"\s*#\s*red_command:\s*\S", l) for l in lines), lines)
+        self.assertFalse(any(re.match(r"\s*red_command:", l) for l in lines), "the example must stay commented")
+
+    def test_the_example_names_the_modules_form(self):
+        self.assertIn("{modules}", "\n".join(l for l in self.tests_section().splitlines() if "red_command" in l))
+
+    def test_a_comment_says_a_red_command_that_does_not_fit_goes_back_to_the_test_writer(self):
+        section = self.tests_section()
+        self.assertRegex(section, r"(?is)#[^\n]*(not fit|does not fit|doesn't fit)[^\n]*test writer"
+                                  r"|#[^\n]*test writer[^\n]*(not fit|does not fit|doesn't fit)")
+
+
+class BuildTestsThatRepeatTheRedBriefTest(unittest.TestCase):
+    """8, 9. (#238) The cleaner's and the inspector's briefs name a build test that repeats a red test."""
+
+    def brief(self, name):
+        with open(os.path.join(HOME, "skills", name, "SKILL.md"), encoding="utf-8") as f:
+            return " ".join(f.read().split())
+
+    def test_the_cleaner_brief_marks_a_build_test_that_repeats_a_red_test_as_slice_only(self):
+        text = self.brief("cleaner")
+        self.assertRegex(text, r"(?i)build test[^.]*repeats a red test")
+        self.assertRegex(text, r"(?i)repeats a red test[^.]*slice-only|slice-only[^.]*repeats a red test")
+
+    def test_the_cleaner_brief_says_to_name_the_red_test_it_repeats(self):
+        self.assertRegex(self.brief("cleaner"), r"(?i)name the red test")
+
+    def test_the_cleaner_brief_says_the_build_test_is_removed_as_a_recorded_move(self):
+        text = self.brief("cleaner")
+        self.assertRegex(text, r"(?i)repeats a red test.{0,700}recorded move")
+
+    def test_the_inspector_brief_lists_each_removal_of_a_build_test_that_repeats_a_red_test(self):
+        text = self.brief("inspector")
+        self.assertRegex(text, r"(?i)repeats a red test")
+        self.assertRegex(text, r"(?i)(repeats a red test.{0,400}inspection report"
+                               r"|inspection report.{0,400}repeats a red test)")
+
+
+# What a person should watch on the first green run: `xv record answer --no-test 9` refused with the open stop's
+# outcomes listed; a later pass that covers an outcome with a new test name goes on with no stop; a red command that
+# misses the configured form goes back once with no stop, and stops on the second miss.
+
 if __name__ == "__main__":
     unittest.main()

@@ -648,6 +648,27 @@ def answer_wall(data, stop, a, root=None):
     return edits
 
 
+def stop_outcomes(stop):
+    """The outcomes the stop says the test writer did not cover, as the stop wrote them."""
+    out = []
+    for q in [*(stop.get("fired_questions") or []), stop.get("question") or ""]:
+        for o in re.findall(r"did not cover (.+?): ", q):
+            if o not in out:
+                out.append(o)
+    return out
+
+
+def outcome_named(name, outcome):
+    """Whether `--no-test name` names the outcome: by its number, or by its words."""
+    name = name.strip()
+    m = re.match(r"(\d+)\b", name)
+    if m:
+        o = re.match(r"\s*(\d+)\b", outcome)
+        return bool(o) and o.group(1) == m.group(1)
+    words = lambda t: " ".join(t.lower().rstrip(". ").split())
+    return bool(name) and words(name) == words(outcome)
+
+
 def cmd_answer(a):
     root = repo_root()
     path, data, body = load(root, a.id)
@@ -668,9 +689,13 @@ def cmd_answer(a):
         raise XVError(f"cause is one of {sorted(CAUSES)}, then a free line after a colon")
     if a.resume and not a.next:
         raise XVError("--resume needs --next: every answer says where the slice goes")
-    for n in a.no_test or []:
-        if not re.match(r"\s*\d+\b", n):
-            raise XVError(f"--no-test {n!r}: name the outcome by its number, such as --no-test 7")
+    if a.no_test:
+        listed = stop_outcomes(stop)
+        shown = "".join(f"\n  {o}" for o in listed) or "\n  (none)"
+        for n in a.no_test:
+            if not any(outcome_named(n, o) for o in listed):
+                raise XVError(f"--no-test {n!r}: no outcome in the open stop is named by that. Name the outcome by "
+                              f"its number, such as --no-test 7, or by its words. The stop lists:{shown}")
     pick, settled, edit = None, a.settled, None
     if a.pick is not None:
         options = stop.get("options") or []

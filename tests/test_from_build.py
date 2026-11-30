@@ -1054,7 +1054,7 @@ class SessionTestWriterReportTest(FromBuildBase):
     def test_the_report_keeps_the_red_on_its_ref_at_the_base(self):
         checkout = self.checkout_named(self.writer_step())
         self.write_the_red_and_report(checkout)
-        self.assertEqual(self.red_refs_of_the_slice(), ["refs/xv/s1/red"])
+        self.assertEqual(self.red_refs_of_the_slice(), ["refs/xv/s1/red", "refs/xv/s1/red-landed"])
 
     JOINED = dict(REPORT, red=dict(REPORT["red"], command="python3 -m unittest tests.test_red; true"))
 
@@ -1150,7 +1150,7 @@ class CloseRedRefTest(FromBuildBase):
         p = self.writer_step()
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         refs = sh(["git", "for-each-ref", "--format=%(refname)", "refs/xv/s1/"], self.repo).stdout.split()
-        self.assertEqual(refs, ["refs/xv/s1/red"], "the test-writer step kept no red ref")
+        self.assertEqual(refs, ["refs/xv/s1/red", "refs/xv/s1/red-landed"], "the test-writer step kept no red ref")
         self.xv("close", "s1", "--why", "as forecast", cwd=self.wt)
         left = sh(["git", "for-each-ref", "--format=%(refname)", "refs/xv/s1/"], self.repo).stdout.split()
         self.assertEqual(left, [], "close left the red ref")
@@ -1674,6 +1674,169 @@ class LateRedLandsTest(FromBuildBase):
         self.assertIn("red_conflicts_with_build", [s["order"] for s in self.open_stops()])
         self.assertEqual(sh(["git", "status", "--porcelain", "--untracked-files=no"], self.wt).stdout.strip(), "",
                          "the slice worktree is left mid cherry-pick")
+
+
+class TwoPassSetup(FromBuildBase):
+    """The two passes of #232 outcome 5; it holds no test, so a subclass re-runs none."""
+    CLASH = {"tests/test_red.py": "# the build's own test file\nBUILD_TEST = True\n"}
+    MOVED = "tests/test_red_second.py"
+
+    def two_passes(self):
+        self.make_build(fixed=False, files=self.CLASH)
+        self.open_slice("--from", BUILD)
+        p = self.writer_step()
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertEqual(json.loads(p.stdout)["stop"]["order"], "red_conflicts_with_build")
+        self.xv("record", "answer", "s1", "--by", "pat", "--answer", "run it again", "--next", "test-writer",
+                "--settled", "the red stays on its ref; the next pass starts from it", cwd=self.wt)
+        return self.step("test-writer", FAKE_RED_MOVE_TO=self.MOVED, FAKE_RED_FILES=json.dumps([self.MOVED]),
+                         FAKE_RED_COMMAND="python3 -m unittest tests.test_red_second")
+
+
+class TwoPassRedRefLandsAsOneChangeTest(TwoPassSetup):
+    """#232 outcome 5: the first pass's red conflicts with the build and the second pass undoes that edit; the red ref
+    lands as one change from the base, not one commit at a time."""
+
+    def test_the_second_pass_does_not_stop_with_red_conflicts_with_build(self):
+        p = self.two_passes()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("red_conflicts_with_build", [s["order"] for s in self.open_stops()])
+        self.assertEqual(self.open_stops(), [])
+
+    def test_the_red_lands_on_the_slice_branch_with_the_build_kept(self):
+        self.two_passes()
+        landed = os.path.join(self.wt, self.MOVED)
+        self.assertTrue(os.path.exists(landed), "the red did not land on the slice branch")
+        self.assertIn("def test_milk_today", open(landed).read())
+        self.assertTrue(os.path.exists(os.path.join(self.wt, MARKER)), "the slice branch lost the build")
+        self.assertEqual(open(os.path.join(self.wt, "tests", "test_red.py")).read(), self.CLASH["tests/test_red.py"])
+        self.assertEqual(sh(["git", "status", "--porcelain", "--untracked-files=no"], self.wt).stdout.strip(), "",
+                         "the slice worktree is left mid cherry-pick")
+
+    def test_the_slice_goes_on_to_the_maker(self):
+        self.two_passes()
+        self.assertEqual(self.record()["next"], "maker")
+
+
+class ThirdPassAfterOneChangeLandingTest(TwoPassSetup):
+    """11. (#232) A later pass on a red ref that landed as one change lands too, and leaves uncommitted work alone."""
+    SCRATCH = "pantry/store.py"
+    NOTE = "\n# the maker's uncommitted work\n"
+
+    def third_pass(self):
+        p = self.two_passes()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        path = os.path.join(self.wt, self.SCRATCH)
+        with open(path, "a") as f:
+            f.write(self.NOTE)
+        self.before = open(path).read()
+        return self.step("test-writer", FAKE_RED_MOVE_TO=self.MOVED, FAKE_RED_FILES=json.dumps([self.MOVED]),
+                         FAKE_RED_SECOND_TEST="1", FAKE_RED_COMMAND="python3 -m unittest tests.test_red_second")
+
+    def test_the_third_pass_ends_with_no_open_stop(self):
+        p = self.third_pass()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.open_stops(), [])
+
+    def test_the_third_passes_test_is_on_the_slice_branch(self):
+        self.third_pass()
+        self.assertIn("def test_milk_tomorrow", open(os.path.join(self.wt, self.MOVED)).read())
+
+    def test_the_uncommitted_file_is_unchanged(self):
+        self.third_pass()
+        self.assertEqual(open(os.path.join(self.wt, self.SCRATCH)).read(), self.before)
+        self.assertIn(self.NOTE, self.before)
+
+
+class LaterCommitConflictsSetup(FromBuildBase):
+    """#232 outcomes 13 and 14: a red ref whose first commit lands and whose later commits conflict with the build. It
+    holds no test, so a subclass re-runs none."""
+    CLASH = {"tests/test_red.py": "# the build's own test file\nBUILD_TEST = True\n",
+             "tests/test_red_b.py": "# the build's second test file\nBUILD_TEST_B = True\n"}
+    FIRST = "tests/test_red_first.py"
+    SECOND = "tests/test_red_b.py"
+    SCRATCH = "pantry/store.py"
+    NOTE = "\n# the maker's uncommitted work\n"
+
+    def first_pass_lands(self):
+        self.make_build(fixed=False, files=self.CLASH)
+        self.open_slice("--from", BUILD)
+        p = self.writer_step(FAKE_RED_MOVE_TO=self.FIRST, FAKE_RED_FILES=json.dumps([self.FIRST]),
+                             FAKE_RED_COMMAND="python3 -m unittest tests.test_red_first")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.open_stops(), [])
+        self.assertTrue(os.path.exists(os.path.join(self.wt, self.FIRST)), "the first pass's red did not land")
+        self.amend()
+
+    def leave_uncommitted_work(self):
+        path = os.path.join(self.wt, self.SCRATCH)
+        with open(path, "a") as f:
+            f.write(self.NOTE)
+        self.before = open(path).read()
+
+    def conflicting_pass(self, **more):
+        """A pass whose red the build's test files clash with: it stops with `red_conflicts_with_build`."""
+        p = self.step("test-writer", **more)
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertIn("red_conflicts_with_build", [s["order"] for s in self.open_stops()])
+
+    def clear(self, rel):
+        """A person takes the build's file at `rel` off the slice branch, which clears its conflict."""
+        sh(["git", "rm", "-q", rel], self.wt)
+        sh(["git", "commit", "-q", "--no-verify", "-m", f"drop the build's {rel}"], self.wt)
+
+    def run_again(self):
+        self.xv("record", "answer", "s1", "--by", "pat", "--answer", "run it again", "--next", "test-writer",
+                "--settled", "the red stays on its ref; the next pass starts from it", cwd=self.wt)
+
+
+class PassThatClearsALaterConflictLandsTest(LaterCommitConflictsSetup):
+    """13. After a pass landed some red commits and stopped on a later one, the pass that clears the conflict lands."""
+
+    def clearing_pass(self):
+        self.first_pass_lands()
+        self.conflicting_pass()  # adds tests/test_red.py, which the build has
+        self.clear("tests/test_red.py")
+        self.run_again()
+        # moves tests/test_red.py to the build's tests/test_red_b.py: the earlier commit lands, this one conflicts
+        self.conflicting_pass(**self.moved_red())
+        self.assertTrue(os.path.exists(os.path.join(self.wt, "tests", "test_red.py")),
+                        "the earlier commit did not land before the conflict")
+        self.clear(self.SECOND)
+        self.run_again()
+        return self.step("test-writer", **self.moved_red())
+
+    def moved_red(self):
+        return dict(FAKE_RED_MOVE_TO=self.SECOND, FAKE_RED_FILES=json.dumps([self.SECOND]),
+                    FAKE_RED_COMMAND="python3 -m unittest tests.test_red_b")
+
+    def test_the_clearing_pass_ends_with_no_open_stop(self):
+        p = self.clearing_pass()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.open_stops(), [])
+
+    def test_the_slice_branch_has_the_red_refs_files(self):
+        self.clearing_pass()
+        self.assertTrue(os.path.exists(os.path.join(self.wt, self.FIRST)), "the first pass's red is gone")
+        second = os.path.join(self.wt, self.SECOND)
+        self.assertTrue(os.path.exists(second), "the later pass's red did not land")
+        self.assertIn("def test_milk_today", open(second).read())
+        self.assertFalse(os.path.exists(os.path.join(self.wt, "tests", "test_red.py")),
+                         "the red ref moved tests/test_red.py away, and the slice branch still has it")
+
+
+class AFailedLandingKeepsUncommittedWorkTest(LaterCommitConflictsSetup):
+    """14. A landing that does not apply is undone without discarding uncommitted work in the slice worktree."""
+
+    def test_the_uncommitted_file_is_unchanged_after_a_landing_that_does_not_apply(self):
+        self.first_pass_lands()
+        self.conflicting_pass()
+        self.run_again()
+        self.leave_uncommitted_work()
+        # two commits wait to land and the net change still clashes with the build: the one-change landing fails
+        self.conflicting_pass(FAKE_RED_TEXT="SECOND-PASS")
+        self.assertEqual(open(os.path.join(self.wt, self.SCRATCH)).read(), self.before)
+        self.assertIn(self.NOTE, self.before)
 
 
 class LandedRedStaysOnceTest(FromBuildBase):

@@ -115,6 +115,8 @@ elif title.startswith("# The test writer"):
     if os.environ.get("FAKE_RED_TEXT"):
         with open("tests/test_red.py", "a") as f:
             f.write("\n# " + os.environ["FAKE_RED_TEXT"] + "\n")
+    if os.environ.get("FAKE_RED_MOVE_TO"):  # the pass undoes its edit to tests/test_red.py and writes the red here instead
+        os.replace("tests/test_red.py", os.environ["FAKE_RED_MOVE_TO"])
     red_files = ["tests/test_red.py"]
     if os.environ.get("FAKE_RED_FILES"):  # the report names these red files instead
         red_files = json.loads(os.environ["FAKE_RED_FILES"])
