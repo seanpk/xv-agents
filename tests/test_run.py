@@ -1927,6 +1927,50 @@ class SliceOnlyFilesTest(WatchLoopSetup):
         self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
 
 
+class SliceOnlyFilesListTest(WatchLoopSetup):
+    """#246: a slice-only mark goes on with no stop only when its file is on the configured tests.slice_only_files;
+    every test sets the list, so none leans on the default. There is no tests.wall_files (outcome 8)."""
+
+    writer = TestWriterChecksTest.writer
+    assert_goes_on = TestWriterChecksTest.assert_goes_on
+    assert_stops = TestWriterChecksTest.assert_stops
+
+    def configure(self, slice_only_files):
+        """Write the list into the repo's config, commit, and open slice s2 on top."""
+        cfg = os.path.join(self.repo, ".xv", "config.yml")
+        text = open(cfg).read()
+        text = re.sub(r"(?m)^\s*slice_only_files:.*\n", "", text)
+        text = text.replace("tests:\n", "tests:\n  slice_only_files: %s\n" % json.dumps(slice_only_files), 1)
+        open(cfg, "w").write(text)
+        sh(["git", "commit", "-qam", "set the lists"], self.repo)
+        wt = self.new_slice("s2", "Milk that runs out today shows as running out soon.")
+        self.xv("record", "set", "s2", "budget", '{"usd": 1}', "--by", "pat", cwd=wt)
+        self.xv("step", "forecaster", "s2", cwd=wt)
+        self.wt2 = wt
+        return wt
+
+    def run_mark(self, wt, checks):
+        from unittest import mock
+        extra = {"slice_only": [{"file": "tests/test_red.py", "test": "Red.test_line", "why": "a line",
+                                 "checks": checks}]}
+        with mock.patch.dict(os.environ, {"FAKE_REPORT_EXTRA": json.dumps(extra)}):
+            return self.xv("step", "test-writer", "s2", cwd=wt, check=False)
+
+    def rec(self):
+        return json.loads(self.xv("record", "show", "s2", "--json", cwd=self.wt2).stdout)
+
+    def assert_marks_stop(self, p):
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        stop = json.loads(p.stdout)["stop"]
+        self.assertEqual(stop["order"], "slice_only_marks")
+        self.assertEqual(stop["seat"], "originator")
+        self.assertIn("Red.test_line", stop["question"])
+
+    def test_a_mark_on_changelog_stops_when_the_config_drops_it_from_slice_only_files(self):
+        wt = self.configure(["docs/release-notes.md"])
+        self.assert_marks_stop(self.run_mark(wt, "CHANGELOG.md"))
+
+
 class NotCoveredCheckedAtTheMergeTest(WatchLoopSetup):
     """#214: a not_covered outcome whose `checks` files are all in tests.slice_only_files does not stop at the red."""
 
