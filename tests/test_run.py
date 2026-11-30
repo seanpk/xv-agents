@@ -1927,6 +1927,97 @@ class SliceOnlyFilesTest(WatchLoopSetup):
         self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
 
 
+class WallFilesTest(WatchLoopSetup):
+    """#246: a slice-only mark that checks a file on tests.wall_files goes back to the test writer with no stop;
+    the same mark on the next pass stops. Every test sets both lists, so none leans on a default."""
+
+    writer = TestWriterChecksTest.writer
+    assert_goes_on = TestWriterChecksTest.assert_goes_on
+    assert_stops = TestWriterChecksTest.assert_stops
+
+    def configure(self, slice_only_files, wall_files):
+        """Write both lists into the repo's config, commit, and open slice s2 on top."""
+        cfg = os.path.join(self.repo, ".xv", "config.yml")
+        text = open(cfg).read()
+        text = re.sub(r"(?m)^\s*(slice_only_files|wall_files):.*\n", "", text)
+        text = text.replace("tests:\n", "tests:\n  slice_only_files: %s\n  wall_files: %s\n"
+                            % (json.dumps(slice_only_files), json.dumps(wall_files)), 1)
+        open(cfg, "w").write(text)
+        sh(["git", "commit", "-qam", "set the lists"], self.repo)
+        wt = self.new_slice("s2", "Milk that runs out today shows as running out soon.")
+        self.xv("record", "set", "s2", "budget", '{"usd": 1}', "--by", "pat", cwd=wt)
+        self.xv("step", "forecaster", "s2", cwd=wt)
+        self.wt2 = wt
+        return wt
+
+    def run_mark(self, wt, checks):
+        from unittest import mock
+        extra = {"slice_only": [{"file": "tests/test_red.py", "test": "Red.test_line", "why": "a line",
+                                 "checks": checks}]}
+        with mock.patch.dict(os.environ, {"FAKE_REPORT_EXTRA": json.dumps(extra)}):
+            return self.xv("step", "test-writer", "s2", cwd=wt, check=False)
+
+    def rec(self):
+        return json.loads(self.xv("record", "show", "s2", "--json", cwd=self.wt2).stdout)
+
+    def assert_sent_back(self, p):
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        data = self.rec()
+        self.assertEqual(data["next"], "test-writer")
+        self.assertEqual([s for s in data["stops"] if s.get("answer") is None], [])
+        self.assertNotIn("maker", [s["step"] for s in data["spend"]])
+
+    def assert_marks_stop(self, p):
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        stop = json.loads(p.stdout)["stop"]
+        self.assertEqual(stop["order"], "slice_only_marks")
+        self.assertEqual(stop["seat"], "originator")
+        self.assertIn("Red.test_line", stop["question"])
+
+    def test_the_default_config_lists_the_briefs_and_the_core_doc_as_wall_files(self):
+        text = open(os.path.join(HOME, "defaults", "config.yml")).read()
+        m = re.search(r"(?m)^\s*wall_files:(.*)$", text)
+        self.assertTrue(m, "no tests.wall_files in the default config")
+        self.assertIn("skills/*/SKILL.md", m.group(1))
+        self.assertIn("docs/core.md", m.group(1))
+
+    def test_a_mark_on_a_file_the_config_lists_as_a_wall_file_goes_back_with_no_stop(self):
+        wt = self.configure(["CHANGELOG.md"], ["docs/rules-for-agents.md"])
+        self.assert_sent_back(self.run_mark(wt, "docs/rules-for-agents.md"))
+
+    def test_the_send_back_names_the_test_and_the_file(self):
+        wt = self.configure(["CHANGELOG.md"], ["docs/rules-for-agents.md"])
+        self.assert_sent_back(self.run_mark(wt, "docs/rules-for-agents.md"))
+        log = self.xv("record", "show", "s2", cwd=wt).stdout
+        self.assertTrue([l for l in log.splitlines() if "Red.test_line" in l and "docs/rules-for-agents.md" in l], log)
+        prompt = self.xv("prompt", "test-writer", "s2", cwd=wt).stdout
+        self.assertIn("Red.test_line", prompt)
+        self.assertIn("docs/rules-for-agents.md", prompt)
+
+    def test_a_default_wall_file_is_not_sent_back_when_the_config_lists_another_path(self):
+        wt = self.configure(["CHANGELOG.md"], ["docs/rules-for-agents.md"])
+        self.assert_marks_stop(self.run_mark(wt, "docs/core.md"))
+
+    def test_the_same_mark_on_the_next_pass_stops_as_slice_only_marks(self):
+        wt = self.configure(["CHANGELOG.md"], ["docs/rules-for-agents.md"])
+        self.assert_sent_back(self.run_mark(wt, "docs/rules-for-agents.md"))
+        self.assert_marks_stop(self.run_mark(wt, "docs/rules-for-agents.md"))
+
+    def test_a_mark_on_a_file_the_config_lists_as_slice_only_goes_on_with_no_stop(self):
+        wt = self.configure(["docs/release-notes.md"], ["docs/rules-for-agents.md"])
+        p = self.run_mark(wt, "docs/release-notes.md")
+        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertEqual(self.rec()["next"], "maker")
+
+    def test_a_mark_on_a_file_on_neither_list_stops_with_slice_only_marks(self):
+        wt = self.configure(["CHANGELOG.md"], ["docs/rules-for-agents.md"])
+        self.assert_marks_stop(self.run_mark(wt, "README.md"))
+
+    def test_a_mark_on_changelog_stops_when_the_config_drops_it_from_slice_only_files(self):
+        wt = self.configure(["docs/release-notes.md"], ["docs/rules-for-agents.md"])
+        self.assert_marks_stop(self.run_mark(wt, "CHANGELOG.md"))
+
+
 class NotCoveredCheckedAtTheMergeTest(WatchLoopSetup):
     """#214: a not_covered outcome whose `checks` files are all in tests.slice_only_files does not stop at the red."""
 

@@ -133,6 +133,16 @@ class TestWriterCatchesTest(unittest.TestCase):
         self.assertTrue([h for h in hits if re.search(r"(?i)no stop", h) and re.search(r"(?i)merge", h)],
                         "no text says a not_covered outcome on listed checks files goes on with no stop and is read at the merge")
 
+    def test_the_test_writer_brief_keeps_a_test_of_a_brief_on_the_wall_and_names_wall_files(self):
+        text = brief("skills", "test-writer", "SKILL.md")
+        hits = paragraphs(text, "never", "slice_only", "wall_files", "docs/core.md", "may-not")
+        self.assertTrue(hits, "step 6 does not say a test of a brief, a may-not line or docs/core.md is never slice_only (tests.wall_files)")
+
+    def test_the_test_writer_brief_says_a_reworded_doc_item_is_a_note_for_people_not_a_brief(self):
+        text = brief("skills", "test-writer", "SKILL.md")
+        hits = paragraphs(text, "reworded doc item", "people", ".xv/estimation.md")
+        self.assertTrue(hits, "step 6 does not say a reworded doc item is a note for people only, such as the header of .xv/estimation.md")
+
     def test_the_test_writer_report_names_each_old_test_the_red_forces_to_change(self):
         text = brief("skills", "test-writer", "SKILL.md")
         hits = paragraphs(text, "old test", "force", "report", "why")

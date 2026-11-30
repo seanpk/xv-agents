@@ -2,18 +2,18 @@
 id: 2026-11-29-brief-marks
 title: "Brief tests stay on the wall: the test writer brief agrees with the rule (#246)"
 kind: feature
-status: stopped
+status: working
 originator: Sean Kennedy
 created: 2026-11-29
 branch: xv/2026-11-29-brief-marks
 base: b12abbd467819f8f7e268b5ea242ce5a57055fd9
-next: forecaster
+next: maker
 build: none
 build_shared: no
 forecast: {"rows": [{"harness": "claude", "model": "sonnet", "tokens": 260000, "turns": null, "usd": 1.7, "basis": ["2026-11-19-wall-keep", "2026-11-25-build-moves", "2026-11-24-cleaner-commit", "2026-11-29-steps-tools"], "note": "Test writer, maker and cleaner on sonnet. Median single pass about 140k, doubled for the expected second round. The guide has no turns column."}, {"harness": "claude", "model": "opus", "tokens": 160000, "turns": null, "usd": 2.0, "basis": ["2026-11-19-wall-keep", "2026-11-25-build-moves", "2026-11-24-cleaner-commit", "2026-11-29-steps-tools"], "note": "Inspector only. One pass is about 80k tokens and $1.0, doubled for the expected second round. Uses the 'opus' rows only; the 'claude-opus-5-5' rows for the same slices are not pooled."}, {"harness": "claude", "model": "haiku", "tokens": 55000, "turns": null, "usd": 0.01, "basis": ["2026-11-24-cleaner-commit", "2026-11-25-build-moves", "2026-11-24-settled-outcome", "2026-11-29-steps-tools"], "note": "The forecaster's own spend, about 52k to 62k tokens on comparable slices."}], "wall_s": 1200, "rounds": 2, "rounds_reason": "The step 6 wording and the slice_only stop have each sent work back on earlier slices, so a send-back or pairing on the brief wording is likely.", "shape_breadth": "narrow", "shape_note": "Expect the test writer brief's step 6 wording, one slice_only check in the marks code, the new tests and one CHANGELOG line to move."}
-budget: null
-red: null
-wall_baseline: null
+budget: {"tokens": 800000, "usd": 6, "set_by": "Sean Kennedy"}
+red: {"files": ["tests/test_run.py", "tests/test_briefs_picture.py"], "command": "cd tests && python3 -m unittest test_run.WallFilesTest test_briefs_picture.TestWriterCatchesTest", "failure": "AssertionError: 10 == 10 : slice_only_marks stop where the mark on docs/rules-for-agents.md should go back to the test writer with no stop", "watch_before_merge": "Watch a slice_only mark on a configured wall file go back to the test writer with the test and file named, then stop as slice_only_marks on the next pass; and that marks on slice_only_files still go on and marks on neither list still stop."}
+wall_baseline: {"commit": "c0be77e173761aa46bc0f055cd5784db700cfea4", "count": 105, "digest": "489ce38ff9f7e3e5", "file": ".xv/slices/2026-11-29-brief-marks.wall.json"}
 moved_tests: []
 slice_only: []
 wall_recommendations: []
@@ -22,13 +22,15 @@ cleaner_commit: null
 packet: null
 shape_change: null
 pitch_contradiction: null
-spend: [{"harness": "claude", "model": "haiku", "model_id": "claude-haiku-5-5", "tokens_in": 8, "tokens_out": 7288, "cache_read": 102512, "cache_write": 52758, "tokens": 60054, "usd": 0.0152, "turns": 6, "wall_s": 35.6, "session": "7e77a907-a0f9-4bdd-bc20-ebd5b43a2413", "step": "forecaster", "at": "2026-11-30T03:24:23+00:00", "exit": 0, "log": "/home/sean/Making/Personal/xv-agents/.git/xv/runs/2026-11-29-brief-marks/01-forecaster.out"}]
-stops: [{"at": "2026-11-30T03:24:23+00:00", "step": "forecaster", "order": "budget_not_set", "seat": "originator", "question": "Sean Kennedy: set the budget from the forecast (`xv record set 2026-11-29-brief-marks budget ... --by <name>`).", "answered_by": [], "answer": null, "also": [], "budget_seen": null, "fired_questions": []}]
+spend: [{"harness": "claude", "model": "haiku", "model_id": "claude-haiku-5-5", "tokens_in": 8, "tokens_out": 7288, "cache_read": 102512, "cache_write": 52758, "tokens": 60054, "usd": 0.0152, "turns": 6, "wall_s": 35.6, "session": "7e77a907-a0f9-4bdd-bc20-ebd5b43a2413", "step": "forecaster", "at": "2026-11-30T03:24:23+00:00", "exit": 0, "log": "/home/sean/Making/Personal/xv-agents/.git/xv/runs/2026-11-29-brief-marks/01-forecaster.out"}, {"harness": "claude", "model": "sonnet", "model_id": "claude-sonnet-5-5", "tokens_in": 30, "tokens_out": 9740, "cache_read": 551849, "cache_write": 42179, "tokens": 51949, "usd": 0.3214, "turns": 16, "wall_s": 73.1, "session": "0f85cd45-0297-4e39-8ee9-a81f199eab3f", "step": "test-writer", "at": "2026-11-30T03:36:13+00:00", "exit": 0, "log": "/home/sean/Making/Personal/xv-agents/.git/xv/runs/2026-11-29-brief-marks/02-test-writer.out"}]
+stops: [{"at": "2026-11-30T03:24:23+00:00", "step": "forecaster", "order": "budget_not_set", "seat": "originator", "question": "Sean Kennedy: set the budget from the forecast (`xv record set 2026-11-29-brief-marks budget ... --by <name>`).", "answered_by": ["Sean Kennedy"], "answer": "your budget pick is fine", "also": [], "fired_questions": [], "answered_at": "2026-11-30T03:34:58+00:00", "pick": "other", "settled": "budget set at 800,000 tokens and $6", "new_info": "none", "cause": "decision: the budget is set from the forecast", "budget_change": {"from": null, "to": {"tokens": 800000, "usd": 6}}}]
 decisions: []
 prototypes: []
 overrides: []
-checks: {"reports": [{"agent": "forecaster", "status": "done", "summary": "Forecast ~475k tokens and ~$3.7 across claude/sonnet, claude/opus and the forecaster's own haiku spend, over two rounds and about 1200 s wall.", "at": "2026-11-30T03:24:23+00:00"}], "forecaster": {"at": "2026-11-30T03:24:23+00:00", "wrote": [], "removal_not_made": []}}
-step_start: {"agent": "forecaster", "commit": "e8d6ba3c8a973e1afd5b59012d9a05ccb2093793", "ended": true}
+checks: {"reports": [{"agent": "forecaster", "status": "done", "summary": "Forecast ~475k tokens and ~$3.7 across claude/sonnet, claude/opus and the forecaster's own haiku spend, over two rounds and about 1200 s wall.", "at": "2026-11-30T03:24:23+00:00"}, {"agent": "test-writer", "status": "red", "summary": "Red for tests.wall_files: marks on wall files go back with no stop, then stop on the next pass; brief step 6 wording tests.", "at": "2026-11-30T03:36:13+00:00"}], "forecaster": {"at": "2026-11-30T03:24:23+00:00", "wrote": [], "removal_not_made": []}, "test-writer": {"at": "2026-11-30T03:36:13+00:00", "protected_changed": [], "outside_tests": [], "red_fails": true, "red_output": "-------------------------\nTraceback (most recent call last):\n  File \"/home/sean/Making/Personal/xv-agents/.xv/worktrees/2026-11-29-brief-marks/tests/test_briefs_picture.py\", line 144, in test_the_test_writer_brief_says_a_reworded_doc_item_is_a_note_for_people_not_a_brief\n    self.assertTrue(hits, \"step 6 does not say a reworded doc item is a note for people only, such as the header of .xv/estimation.md\")\n    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: [] is not true : step 6 does not say a reworded doc item is a note for people only, such as the header of .xv/estimation.md\n\n----------------------------------------------------------------------\nRan 25 tests in 5.577s\n\nFAILED (failures=6)\n", "old_red_changed": [], "red_gaps": [], "covered_kept": [{"outcome": "1", "test": ["test_the_test_writer_brief_keeps_a_test_of_a_brief_on_the_wall_and_names_wall_files"]}, {"outcome": "2", "test": ["test_the_test_writer_brief_says_a_reworded_doc_item_is_a_note_for_people_not_a_brief"]}, {"outcome": "3", "test": ["test_the_default_config_lists_the_briefs_and_the_core_doc_as_wall_files", "test_a_mark_on_a_file_the_config_lists_as_a_wall_file_goes_back_with_no_stop", "test_the_send_back_names_the_test_and_the_file", "test_a_default_wall_file_is_not_sent_back_when_the_config_lists_another_path"]}, {"outcome": "4", "test": ["test_the_same_mark_on_the_next_pass_stops_as_slice_only_marks"]}, {"outcome": "5", "test": ["test_a_mark_on_a_file_the_config_lists_as_slice_only_goes_on_with_no_stop"]}, {"outcome": "6", "test": ["test_a_mark_on_a_file_on_neither_list_stops_with_slice_only_marks", "test_a_mark_on_changelog_stops_when_the_config_drops_it_from_slice_only_files"]}], "unreadable": [], "not_covered": [], "missed_outcomes": [], "removal_not_made": []}}
+step_start: {"agent": "test-writer", "commit": "c0be77e173761aa46bc0f055cd5784db700cfea4", "ended": true}
+old_tests_to_move: []
+may_not_files_needed: []
 ---
 # Brief tests stay on the wall: the test writer brief agrees with the rule (#246)
 
@@ -55,3 +57,8 @@ None. A feature starts from words.
 - 2026-11-30T03:23:47+00:00 watch: slice opened by Sean Kennedy
 - 2026-11-30T03:24:23+00:00 forecaster: done: Forecast ~475k tokens and ~$3.7 across claude/sonnet, claude/opus and the forecaster's own haiku spend, over two rounds and about 1200 s wall.
 - 2026-11-30T03:24:23+00:00 watch: stop (budget_not_set) for originator: Sean Kennedy: set the budget from the forecast (`xv record set 2026-11-29-brief-marks budget ... --by <name>`).
+- 2026-11-30T03:34:58+00:00 Sean Kennedy: set budget
+- 2026-11-30T03:34:58+00:00 Sean Kennedy: answered budget_not_set: your budget pick is fine
+- 2026-11-30T03:34:58+00:00 watch: scribe: wrote settled, new_info, cause for budget_not_set as the scribe of Sean Kennedy
+- 2026-11-30T03:36:13+00:00 test-writer: red: Red for tests.wall_files: marks on wall files go back with no stop, then stop on the next pass; brief step 6 wording tests.
+- 2026-11-30T03:36:13+00:00 watch: not-covered outcome '7' goes on to the merge: it checks CHANGELOG.md, which the config lists in tests.slice_only_files
