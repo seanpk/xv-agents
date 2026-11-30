@@ -30,13 +30,15 @@ While the next minor version is open on `main`, a fix that cannot wait goes on t
 
 1. Open the slice on the release branch: `xv slice new <id> ... --base origin/release/0.MINOR`. The watch runs the `xv` from your clone, which may be newer than the line it patches; that is accepted, as for a slice that changes XV.
 2. Run the slice as usual. Open its PR against the release branch: `gh pr create --base release/0.MINOR`.
+   The release branch's `CHANGELOG.md` starts at its last version, with no `## Unreleased`; the PR adds that heading above it, with the change's bullet.
+   A docs-only change needs no slice; open the PR from a branch made from the release branch.
 3. Squash-merge it. `Closes #N` closes an issue only on a merge into the default branch, so close each issue by hand with a comment that names the PR and the tag.
 4. On the release branch, cut the patch as in "Cut a release from `main`", steps 1 to 3, with the patch version, and push the release branch instead of `main`.
 5. Create the release with `--latest=false` when a newer minor version is already out (below).
 6. Carry the fix to `main`:
-   - `git cherry-pick <the squash commit>` onto `main`. Resolve what the next version changed.
+   - `git cherry-pick <the squash commit>` onto `main`. Resolve what the next version changed. A change that was written on `main` first is already there; skip this.
    - In `main`'s `CHANGELOG.md`, add the `## 0.MINOR.PATCH, <date>` section below `## Unreleased`, as it reads on the release branch.
-   - While the patched line is still the newest release, bump the README's install tag and CI pins on `main` too, so the default branch tells people to install the patch.
+   - While the patched line is still the newest release, bump `VERSION`, the README's install tag and the CI pins on `main` too, so the default branch tells people to install the patch.
    - Run the suite and push.
 
 ## Release notes

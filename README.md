@@ -24,13 +24,13 @@ XV is the method. This repo is the mechanics: how the agents run, what they may 
 ## Install
 
 ```sh
-git clone --branch v0.6.8 https://github.com/seanpk/xv-agents ~/src/xv-agents
+git clone --branch v0.6.9 https://github.com/seanpk/xv-agents ~/src/xv-agents
 python3 ~/src/xv-agents/bin/xv install
 ```
 
 `xv install` links every skill into the skills folder of each agent you have installed (Claude Code, Codex, Cursor, Grok, and the shared `~/.agents`), and `xv` into `~/.local/bin`, and says if that is not on your `PATH`. It creates no folder for an agent you do not have, and never replaces a skill folder it did not make. `--into <folder>` names a skills folder instead; `--dry-run` says what it would do; `--remove` takes out what it put in.
 
-The clone is on a release tag. To upgrade, check out the new tag in the clone, such as `git fetch --tags && git checkout v0.6.9`: the links follow. A patch to a release line is tagged on that line's branch, such as `release/0.6`, so a tag is how you get it; [`RELEASING.md`](RELEASING.md) has the process. `main` holds the next release's work as it lands; `git checkout main && git pull` follows it before it is released.
+The clone is on a release tag. To upgrade, check out the new tag in the clone, `git fetch --tags && git checkout <new tag>`: the links follow. A patch to a release line is tagged on that line's branch, such as `release/0.6`, so a tag is how you get it; [`RELEASING.md`](RELEASING.md) has the process. `main` holds the next release's work as it lands; `git checkout main && git pull` follows it before it is released.
 
 To give a whole team the skills through the repo instead, run `xv install --scope project` in it and commit the result. It copies the skills into the repo's agent folders (`.agents/skills` and `.claude/skills` when it has none), each with a mark of its version, so a later install replaces a copy nobody edited and refuses one somebody did, and `xv check` reports a stale or edited copy. Everyone still needs `xv` on their `PATH` from a user install. In Claude Code a person's own skill wins over the project's, and `xv check` says when both are installed.
 
@@ -371,7 +371,7 @@ A pairing's spend counts in the slice's actual and in the budget check: `xv pair
 - `xv inspect --base <base>` on every pull request, which runs the inspector on the slice record in the change, or on the bare diff when there is none, posts the inspection report as a comment, and fails the check only when the packet calls for two people;
 - `xv listen run` on a schedule, which gathers errors, usage and feedback from the sources in the config, runs the field listener, fails if the field report ranks, pushes it on a branch, and opens a pull request for the chief engineer when the repo lets Actions open one.
 
-No step in any of them approves or merges. That is a promise of the workflows, not of GitHub: a workflow token can approve when the repo setting "Allow GitHub Actions to create and approve pull requests" is on, so the inspector example says to keep it off. The examples pin `v0.6.8`; upgrade by changing the ref.
+No step in any of them approves or merges. That is a promise of the workflows, not of GitHub: a workflow token can approve when the repo setting "Allow GitHub Actions to create and approve pull requests" is on, so the inspector example says to keep it off. The examples pin `v0.6.9`; upgrade by changing the ref.
 
 ### The project layer
 
