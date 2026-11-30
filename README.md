@@ -359,7 +359,7 @@ The inspector writes `.xv/slices/<id>.packet.md`: five sections for its five che
 
 The forecaster reads `.xv/estimation.md`, a list of closed slices keyed by harness and model, and forecasts tokens, turns and dollars for each key that has rows. It does not read the source; the guide is its evidence, and where a key has no rows it says so and leaves the number null. The person sets the budget from the forecast, and every step is capped by what is left of it. At close, the forecaster writes one line on the gap, and the watch appends one row to the guide with a script. `xv record guide-verify` fails a build where the guide was edited rather than appended.
 
-A pairing's spend counts in the slice's actual and in the budget check: `xv pairing end` reads the pair session named by `--session` (a reader of `xv spend read`, a colon, then the session id or transcript file) for the time the pairing was open. When it cannot read it, the log and the inspection report say so.
+A pairing's spend counts in the slice's actual and in the budget check: `xv pairing end` reads the pair session named by `--session` (a reader of `xv spend read`, a colon, then the session id or transcript file) for the time the pairing was open. When it cannot read it, the log and the inspection report say so. A Claude Code session transcript (reader `claude-session`) gives tokens and no dollars, so that pairing's dollars are null and the slice's dollar actual is a floor; see `docs/harness-notes.md`.
 
 ### Headless and in CI
 
