@@ -15,6 +15,7 @@ import argparse
 import json
 import os
 import sys
+from fnmatch import fnmatchcase
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from names import red_command_form  # noqa: E402
@@ -38,7 +39,6 @@ def fire(order, seat, question, blocking=True, sendback=None):
 def wall_marks(data, after, config):
     """Unaccepted slice-only marks whose `checks` file is on `tests.wall_files`, split into those not yet sent back
     and those already sent back on the pass before. A test of a brief or the core doc stays on the wall."""
-    from fnmatch import fnmatchcase
     listed = (config.get("tests") or {}).get("wall_files")
     listed = DEFAULT_WALL_FILES if listed is None else listed
     marks = [m for m in data.get("slice_only") or [] if isinstance(m, dict) and not m.get("accepted")
@@ -456,8 +456,7 @@ def evaluate(data, after, config):
                             "`tests.structure_command` failed on the red; fix what it reports, and keep the red's "
                             "behaviour. Its output: " + checks["structure_failed"],
                             blocking=False, sendback={"to": "test-writer", "misses": ["structure_failed"]}))
-        elif after == "test-writer" and wall_marks(data, after, config)[0]:
-            fresh = wall_marks(data, after, config)[0]
+        elif after == "test-writer" and (fresh := wall_marks(data, after, config)[0]):
             out.append(fire("slice_only_wall", "watch",
                             "These tests are marked slice-only, but they check a file on `tests.wall_files`, so they "
                             "stay on the wall: " + "; ".join(f"{m.get('test')} checks {m['checks']}" for m in fresh)
