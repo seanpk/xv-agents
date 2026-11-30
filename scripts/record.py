@@ -1198,6 +1198,8 @@ def cmd_packet(a):
     except XVError as e:
         checks["packet_problems"] = [str(e)]
     inspector_facts(slice_root(path), data, checks, os.path.abspath(a.file))
+    if checks.get("expected_moves_fixed"):
+        body = log_line(body, "watch", checks["expected_moves_fixed"])
     body = log_line(body, "inspector", f"packet: shape_change={data['shape_change']}, "
                                       f"pitch_contradiction={data['pitch_contradiction']}")
     v = orders.verdict(data, "inspector", load_config(slice_root(path)))
@@ -1317,22 +1319,29 @@ def cmd_guide_append(a):
     path, data, _ = load(root, a.id)
     gpath = guide_path(slice_root(path))
     text = open(gpath).read() if os.path.exists(gpath) else GUIDE_HEADER
+    spend, why, after = data.get("spend"), a.why, False
     if any(r.split("|")[1].strip() == data["id"] for r in guide_rows(text)):
-        raise XVError(f"the guide already has {data['id']}; one entry per closed slice")
+        if data.get("guide_spend") is None:
+            raise XVError(f"the guide already has {data['id']}; one entry per closed slice")
+        # closed again after an amendment: rows for the spend since the first close; the first rows stay as they are
+        spend, after = spend[data["guide_spend"]:], True
+        if not spend:
+            raise XVError(f"no spend in the record since {data['id']} was first closed")
+        why = f"after amendment: {a.why}" if a.why else a.why
     if not data.get("spend"):
         raise XVError("no actual spend in the record; the watch writes it as the work runs")
     if not a.why:
         raise XVError("one line on why the gap is what it is (--why)")
     forecast = data.get("forecast") or {}
-    by_key = {(f.get("harness"), f.get("model")): f for f in forecast.get("rows", [])}
+    by_key = {(f.get("harness"), f.get("model")): f for f in forecast.get("rows", [])} if not after else {}
     rows = []
-    for (harness, model), act in sorted(actual_by_key(data["spend"]).items()):
+    for (harness, model), act in sorted(actual_by_key(spend).items()):
         f = by_key.get((harness, model), {})
         ftok = f.get("tokens")
         gap = f"{(act['tokens'] - ftok) / ftok:+.0%}" if ftok else "no forecast"
         cells = [data["id"], today(), harness, model, ftok if ftok is not None else "",
                  act["tokens"], gap, f.get("usd", ""), f"{act['usd']:.2f}", f"{act['wall_s']:.0f}",
-                 forecast.get("shape_breadth", ""), a.shape or "", a.why]
+                 forecast.get("shape_breadth", ""), a.shape or "", why]
         rows.append("| " + " | ".join(str(c).replace("|", "/") for c in cells) + " |")
     with open(gpath, "w") as fh:
         fh.write(text.rstrip("\n") + "\n" + "\n".join(rows) + "\n")

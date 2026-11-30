@@ -178,6 +178,10 @@ def evaluate(data, after, config):
                             f"The red command `{checks['red_form_miss']}` does not fit `tests.red_command` in "
                             f"`.xv/config.yml` (`{red_command_form(config)}`), and the "
                             "test writer wrote it again after a send-back. Fix the command or the form."))
+        if checks.get("structure_failed") and miss_run(data, "structure_failed", after).get("structure_failed"):
+            out.append(fire("structure_failed", "originator",
+                            "`tests.structure_command` failed on the red, and the test writer wrote it again after a "
+                            "send-back: " + checks["structure_failed"] + " Fix the red's structure, or the command."))
         if checks.get("red_cannot_run"):
             out.append(fire("red_cannot_run", "originator",
                             "The red command cannot run: it failed before any test ran (" + checks["red_cannot_run"]
@@ -431,6 +435,11 @@ def evaluate(data, after, config):
                             f"The red command `{checks['red_form_miss']}` does not fit `tests.red_command` "
                             f"(`{red_command_form(config)}`); write it in that form.",
                             blocking=False, sendback={"to": "test-writer", "misses": ["red_command_form"]}))
+        elif after == "test-writer" and checks.get("structure_failed"):
+            out.append(fire("structure_failed", "watch",
+                            "`tests.structure_command` failed on the red; fix what it reports, and keep the red's "
+                            "behaviour. Its output: " + checks["structure_failed"],
+                            blocking=False, sendback={"to": "test-writer", "misses": ["structure_failed"]}))
         elif after == "test-writer" and checks.get("missed_outcomes"):
             outcomes = sorted({str(p) for p in checks["missed_outcomes"]})
             out.append(fire("report_misses_outcome", "watch",

@@ -2,6 +2,21 @@
 
 Every change to a brief, a may-not list, a standing order, or a check an agent is judged by, with who agreed it. A change to an agent is Decide from evidence: two people, written down short. A version line without two names is a draft.
 
+## Unreleased
+
+- Steps, setup and tools leave the record right (#226, #230, #229, #223, #237, #234, #196, #227, decided by Sean Kennedy).
+  - A read-only step (the forecaster or the inspector) that leaves a stray file stops with `read_only_changed`, and the file is not committed.
+  - `xv pairing end` runs the suite and writes the result and its output to the record.
+  - `xv record packet` writes the record's count into the packet's `expected_moves` when it is missing or differs, and the log says so.
+  - `worktrees` may start with `~`; `defaults/config.yml` shows such a path as a commented example.
+  - `xv promote post` posts a draft with no local entry.
+  - A deleted or whole-repo Python script with no `.py` ending is read by `xv boundary`.
+  - The cleaner names a rule by the exact title of its entry; `xv retro counts` counts by that title and puts every other name in one `unlisted` row.
+  - The watch never merges or pushes to the main line on its own judgment; it runs a merge or push a person decided, on their word (the watch brief's may-not line and rule 6 in `docs/core.md`).
+  - `xv slice amend` reopens a closed slice, and a second `xv close` adds guide rows "after amendment".
+  - `tests.structure_command` runs after the red; a failure goes back to the test writer once with no stop, and the same failure on the next pass stops.
+  - It moves no position on xtremevibing.com.
+
 ## 0.6.7, 2026-11-29
 
 - The red lands without stops a person must wave through (#225, #224, #232, #209, #238, decided by Sean Kennedy).

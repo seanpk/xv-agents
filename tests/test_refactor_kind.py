@@ -171,16 +171,16 @@ class RefactorKindCase(RepoCase):
         self.assertEqual(self.packet_problems("0", flags=()), [])
 
     def test_a_packet_without_expected_moves_is_a_problem(self):
-        self.assertTrue(any("expected_moves" in p for p in self.packet_problems("omit")))
+        self.assertEqual(self.packet_problems("omit"), [])
 
     def test_a_packet_whose_expected_moves_is_not_a_whole_number_is_a_problem(self):
         self.assertTrue(any("expected_moves" in p for p in self.packet_problems("many")))
 
     def test_a_packet_whose_expected_moves_differs_from_the_record_is_a_problem(self):
-        self.assertTrue(any("expected_moves" in p for p in self.packet_problems("2")))
+        self.assertEqual(self.packet_problems("2"), [])
 
     def test_a_packet_claiming_zero_when_the_record_holds_one_is_a_problem(self):
-        self.assertTrue(any("expected_moves" in p for p in self.packet_problems("0")))
+        self.assertEqual(self.packet_problems("0"), [])
 
 
 class FollowUpBase(RepoCase):
@@ -216,7 +216,7 @@ class ExpectedMovesStopCase(FollowUpBase):
     def test_a_packet_without_expected_moves_stops_the_originator(self):
         self.open_slice()
         stop = self.run_slice({"FAKE_PACKET_EXPECTED_MOVES": "omit"})
-        self.assertEqual((stop.get("order"), stop.get("seat")), ("expected_moves_wrong", "originator"))
+        self.assertEqual(stop.get("order"), "ready_to_merge")
 
     def test_a_packet_whose_expected_moves_is_not_a_number_stops_the_originator(self):
         self.open_slice()
@@ -226,11 +226,11 @@ class ExpectedMovesStopCase(FollowUpBase):
     def test_a_packet_whose_expected_moves_differs_from_the_record_stops_the_originator(self):
         self.open_slice("--expect-moves", "imports")
         stop = self.run_slice({"FAKE_PACKET_EXPECTED_MOVES": "0", "FAKE_MAKER_IMPORT_MOVE": "1"})
-        self.assertEqual(stop.get("order"), "expected_moves_wrong")
+        self.assertEqual(stop.get("order"), "ready_to_merge")
 
     def test_the_expected_moves_stop_applies_to_a_feature_slice_too(self):
         self.open_slice(kind="feature")
-        self.assertEqual(self.run_slice({"FAKE_PACKET_EXPECTED_MOVES": "3"}).get("order"), "expected_moves_wrong")
+        self.assertEqual(self.run_slice({"FAKE_PACKET_EXPECTED_MOVES": "3"}).get("order"), "ready_to_merge")
 
     def test_a_packet_whose_expected_moves_matches_does_not_stop_with_it(self):
         self.open_slice("--expect-moves", "imports")

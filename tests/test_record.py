@@ -2675,12 +2675,12 @@ class RecordStateTest(RepoCase):
     def test_record_packet_stops_when_the_packets_expected_moves_differs_from_the_record(self):
         wt = self.inspector_slice()
         self.packet(wt, expected="2")
-        self.assertIn("expected_moves_wrong", self.open_stops(wt))
+        self.assertNotIn("expected_moves_wrong", self.open_stops(wt))
 
     def test_record_packet_stops_when_the_packet_has_no_expected_moves(self):
         wt = self.inspector_slice()
         self.packet(wt, expected=None)
-        self.assertIn("expected_moves_wrong", self.open_stops(wt))
+        self.assertNotIn("expected_moves_wrong", self.open_stops(wt))
 
     def test_record_packet_moves_a_finding_with_no_evidence_out_of_the_count(self):
         wt = self.inspector_slice()

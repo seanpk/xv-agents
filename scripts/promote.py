@@ -205,7 +205,8 @@ def post(root, draft_path, approved_by):
     with open(posted, "w") as f:
         f.write(join_front_matter(meta, body))
     os.remove(draft_path)
-    link_entry(root, meta["entry_file"], meta["entry"], ref)
+    if meta.get("entry_file") and meta.get("entry"):  # a draft with no local entry has nothing to link
+        link_entry(root, meta["entry_file"], meta["entry"], ref)
     return {"posted": True, "ref": ref, "record": os.path.relpath(posted, root)}
 
 

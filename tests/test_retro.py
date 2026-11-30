@@ -334,14 +334,15 @@ class ReworkSignalTest(RepoCase):
         path = os.path.join(self.tmp, "cleaner.txt")
         report = {"agent": "cleaner", "status": "done", "summary": "removed a slice-only test", "commit": None,
                   "applied": [{"rule": "brief: slice-only removal", "where": "tests/test_x.py:1"},
-                              {"rule": ".xv/standards.md: A standard heading", "where": "pantry/store.py:2"}]}
+                              {"rule": ".xv/standards.md: No `print()` in `pantry/`; the API reports errors as JSON",
+                               "where": "pantry/store.py:2"}]}
         with open(path, "w") as f:
             f.write("```xv-report\n" + json.dumps(report) + "\n```\n")
         self.xv("record", "report", "s9", "cleaner", path)
         rows = json.loads(self.xv("retro", "counts", "--json").stdout)["rules"]
         rules = [r["rule"] for r in rows]
         self.assertFalse([r for r in rules if r.startswith("brief:")], f"a brief: line was counted: {rules}")
-        self.assertIn("A standard heading", rules)
+        self.assertIn("No `print()` in `pantry/`; the API reports errors as JSON", rules)
 
 
 if __name__ == "__main__":

@@ -170,11 +170,40 @@ def packet_checks(path, data, root=None):
     then a note for picture lines that hold more than one sentence, then one line per pairing.
     Returns what goes into the inspector's checks."""
     lint_result = fix(path)
+    corrected = correct_expected_moves(path, data)
     problems = lint_result["problems"] + expected_moves_problems(path, data)
     if root:
         note_crowded_picture_lines(path, root)
     note_pairings(path, data)
-    return {"packet_problems": problems, "dropped_findings": len(lint_result["dropped"])}
+    out = {"packet_problems": problems, "dropped_findings": len(lint_result["dropped"])}
+    if corrected:
+        out["expected_moves_fixed"] = corrected
+    return out
+
+
+def correct_expected_moves(packet, data):
+    """Write the record's count into the packet's `expected_moves` when it is missing or differs from it.
+    Returns a sentence for the slice log, or "" when nothing changed."""
+    with open(packet, encoding="utf-8") as f:
+        text = f.read()
+    if not text.startswith("---\n") or text.find("\n---\n", 4) < 0:
+        return ""
+    end = text.find("\n---\n", 4)
+    lines = text[4:end].split("\n")
+    count = len([m for m in data.get("moved_tests") or [] if m.get("expected")])
+    at = next((i for i, line in enumerate(lines) if re.match(r"expected_moves\s*:", line)), None)
+    if at is None:
+        lines.append(f"expected_moves: {count}")
+        said = f"the packet had no expected_moves; the watch wrote the record's count, {count}"
+    else:
+        value = lines[at].split(":", 1)[1].strip()
+        if value == str(count) or not value.isdigit():  # not a number: a problem a person reads, not a count to fix
+            return ""
+        lines[at] = f"expected_moves: {count}"
+        said = f"the packet's expected_moves was {value or 'empty'}; the watch wrote the record's count, {count}"
+    with open(packet, "w", encoding="utf-8") as f:
+        f.write("---\n" + "\n".join(lines) + text[end:])
+    return said
 
 
 PAIRINGS = "## Pairings"

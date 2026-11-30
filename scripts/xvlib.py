@@ -494,6 +494,8 @@ def worktrees_config(config):
 def worktrees_dir(root, config=None):
     config = config or load_config(root)
     rel = worktrees_config(config).get("path") or ".xv/worktrees"
+    if rel.startswith("~"):
+        return os.path.expanduser(rel)
     if rel.startswith(".git/"):
         common = git(["rev-parse", "--path-format=absolute", "--git-common-dir"], root).strip()
         return os.path.join(common, rel[len(".git/"):])
