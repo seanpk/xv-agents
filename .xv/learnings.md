@@ -18,11 +18,11 @@ An entry with three or more sightings that still splits people is marked `(watch
 
 ## Open
 
-### 2026-11-29: A slice that fixes a stop meets that stop, because the watch runs main's code
+### 2026-11-29: The watch's words to an agent asked it to change a protected file
 - added: 2026-11-29 by Sean Kennedy
-- from: 2026-11-29-red-lands, `red_misses_scenario` at 2026-11-29T22:05:58 (cause "tool: covered_kept keeps renamed test names (#225), and the watch runs main's xv, not the slice's"); the same stop's text repeated 54 times in `also` on the 2026-11-30T00:16:04 stop, with `red_gaps: ["--no-test"]`
-- miss: Outcomes 1 and 3-4 fix #225 and #224, both about stale kept names and `--no-test`. While the slice was open, the watch ran main's `xv`, which still had the bug, so it stopped the slice on the old names the slice was renaming. Sean's answer was a recommended pick with `new_info` "The stop is #225 itself". The bug it fixes also inflated the 00:16 stop with stale entries. One sighting. Not a rule yet: it is a fact about this bootstrapping, and the recommended answer was already the right one.
-- rule: A slice that fixes a stop meets that stop, because the watch runs main's code
+- from: 2026-11-29-steps-tools, `protected_changed` at 2026-11-30T01:47:00 (cause "watch: the amendment asked the maker to change a protected file"; `maker.protected_changed: [".xv/estimation.md"]`)
+- miss: Amendment point 18 told the maker to add a line to `.xv/estimation.md`, which only people change. The same could happen through any text the watch writes for an agent: an amendment, a `settled` line, or an offer. `protected_changed` caught it as designed, and it cost one stop. One sighting: it may be a fluke. If it repeats, the fix is in what the watch writes (a protected file's change is the person's own commit), not in `xv slice amend` alone.
+- rule: The watch's words to an agent asked it to change a protected file
 - seen: [seanpk/xv-agents@2026-11-29]
 
 

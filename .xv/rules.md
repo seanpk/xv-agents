@@ -55,3 +55,9 @@ Each entry is a heading and these lines:
 - from: 2026-11-24-settled-outcome, `maker_stopped` at 23:17:51 and 02:38:46 (the test assumed `slice_only_marks` primary, then `red_misses_scenario`, and `unrecorded_move` stayed primary); the stop-count assertion needed a person; `pairings` n=1 "agents went around three times on one test setup"; `maker_sendbacks: 3`
 - miss: The test writer and the maker each assumed a different primary stop. Two `maker_stopped` stops and a pairing followed. A test that asserts on a recorded stop count fails when another stop wins primary. Without this fact the agents cannot infer which stop wins.
 - seen: [seanpk/xv-agents@2026-11-25]
+
+### A slice that changes XV meets the stops it changes, because the watch runs main's `xv`; this is accepted, and no stop or retro treats it as a miss
+- added: 2026-11-29 by Sean Kennedy
+- from: 2026-11-29-steps-tools, `expected_moves_wrong` at 2026-11-30T02:04:15 (answer's new_info: "The stop is #229 itself ... bin/xv runs main's code, which does not have this slice's fix"); 2026-11-29-red-lands, `red_misses_scenario` at 2026-11-29T22:05:58
+- miss: Three slices on 2026-11-29 met a stop they were fixing (#225, #229 twice). Sean decided on 2026-11-29 that a slice editing XV is not bound by its own new code, so the stop is answered on its merits and the slice goes on. Without this rule, each retro proposes it again.
+- seen: [seanpk/xv-agents@2026-11-29]
