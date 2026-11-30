@@ -4,6 +4,7 @@ Every change to a brief, a may-not list, a standing order, or a check an agent i
 
 ## Unreleased
 
+- A test of a brief, a may-not line, or a rule in `docs/core.md` stays on the wall (#246, decided by Sean Kennedy). The test writer brief says so, and the config's new `tests.wall_files` lists those files (default `skills/*/SKILL.md` and `docs/core.md`). A `slice_only` mark that checks one goes back to the test writer once with no stop, then stops as `slice_only_marks`.
 - Steps, setup and tools leave the record right (#226, #230, #229, #223, #237, #234, #196, #227, decided by Sean Kennedy).
   - A read-only step (the forecaster or the inspector) that leaves a stray file stops with `read_only_changed`, and the file is not committed.
   - `xv pairing end` runs the suite and writes the result and its output to the record.
