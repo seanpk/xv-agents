@@ -5,143 +5,120 @@ pitch_contradiction: no
 change_misses_scenario: no
 picture_change: yes
 shape_breadth: narrow
-moved_tests_count: 14
-expected_moves: 17
+moved_tests_count: 17
+expected_moves: 20
 door: two-way
 blast_radius: small
 ---
 
-# Packet: Steps, setup and tools leave the record right (re-pass)
+# Packet: Steps, setup and tools leave the record right (re-pass after pairing 1)
 
-This pass reviews only what changed since `3ecbecf`. Nothing stops this for two people. The merge is the originator's (Sean Kennedy).
+This pass reviews only pairing 1's commit, `d176e66`, made after `91cce1f`. Nothing stops this for two people. The merge is the originator's (Sean Kennedy).
 
-Before the merge, the originator should look at three things:
+Before the merge, the originator should look at these:
 
-- **E.** Three moved tests still have names that say the opposite of what they assert. My first pass listed only five, so this miss is mine (check 3).
-- **F.** The line in `.xv/estimation.md` was committed in Sean's name, but Claude wrote it (check 3).
-- The picture edits from the first pass, plus one more for point 18 (check 4).
-
-Finding A from the first pass is settled: `skills/watch/SKILL.md:134` now reads `- Approve. Merge or push to the main line on its own judgment; it runs a merge or push a person decided, on that person's word.`, which agrees with rule 6, "none approves" (`docs/core.md:13`).
+- Finding E from the last pass is settled: the three tests are renamed, each as a recorded move (check 3). Two of the new names in `tests/test_record.py` claim a correction their tests do not assert (nit G, check 3).
+- Note D from the last pass is settled by a reorder in `close` (`scripts/run.py:1675-1678`). Its test was written in the pairing by the same session that wrote the fix, so it is not blind. I checked it by reading (check 3).
+- Finding F from the last pass is unchanged: Claude committed the `.xv/estimation.md:8` line in Sean's name (`80231ac`). Sean should read it at the merge.
+- One more picture edit, for the second close (check 4).
 
 ## The scenario
 
-Points 1 to 17 are unchanged from the first pass.
-
-The amendment adds point 18. The forecaster brief tells the forecaster to add a slice's "after amendment" rows to that slice's earlier rows with the same harness and model, and both estimation headers say the same.
-
-May ignore: unchanged.
+Points 1 to 18 are unchanged since the last pass. The pairing did not amend the scenario.
 
 ## The recording
 
 None; this is a feature. To replay: `cd tests && python3 -m unittest test_steps_tools`.
 
-- Red (record `red`): `'(?i)after amendment' not found in '2. Pick the rows most like this slice: …'`.
-- After: I ran it at `HEAD` (`91cce1f`) and got `Ran 28 tests in 14.344s OK`.
-- The record logs the whole suite as green after the maker, with 1636 tests, and the cleaner says it is still green. I did not run the whole suite.
+- At `HEAD` (`d176e66`), `python3 -m unittest test_steps_tools test_refactor_kind` gave `Ran 65 tests in 42.308s OK`.
+- Whole suite at `HEAD`: I ran `python3 tests/run.py` and got `Ran 1636 tests in shard 1/1, 22 jobs OK`.
+- The record's `suite: green` is from the cleaner, before the pairing. The pairing ended under main's `bin/xv`, which does not yet run the suite at pairing end (point 2; settled answer of `expected_moves_wrong`). The log has no suite line after `2026-11-30T02:00:20`.
 
 ## The boundary diagram
 
-The diagram is unchanged by this pass, as given in `.xv/slices/2026-11-29-steps-tools.boundary.md`. The pass touches only briefs, an estimation header, a template string in `scripts/record.py:1291`, and tests. It adds no module, edge, table or surface.
+Unchanged, as given in `.xv/slices/2026-11-29-steps-tools.boundary.md`. The pairing touched `CHANGELOG.md`, the order of two statements inside `run.close` (`scripts/run.py:1675-1678`), and tests. It adds no module, edge, table or surface.
 
 ## What the suite asserts after
 
-Two tests were added to `tests/test_steps_tools.py`, and both are on the wall, because Sean unmarked them at `slice_only_marks`:
-
-- `BriefsTest.test_the_watch_brief_keeps_approval_unconditional_in_its_own_line` (`tests/test_steps_tools.py:252-257`) requires the exact may-not line.
-- `AfterAmendmentRowsInTheGuideReadingTest.test_the_forecaster_brief_adds_after_amendment_rows_in_the_step_that_picks_rows` (`:397-405`) requires the row-picking step to say "after amendment", "add" and "same harness and model".
-
-The slice-only test on the two estimation headers ran in the red and the green. The cleaner then removed it as a recorded move.
+- `AmendReopensTest.test_the_after_amendment_rows_leave_out_the_first_closes_own_forecaster_run` (`tests/test_steps_tools.py:344-355`) is new. A slice is amended, then closed with a forecaster run, then amended and closed again. The test requires that the second close adds exactly one row, with actual tokens `700`: the spend after the earlier close, without that close's own forecaster run.
+- Three tests are renamed, with their assertions unchanged.
 
 ## 1. Shape
 
 shape_change: no.
 
-- `defaults/estimation.md:8`, `scripts/record.py:1291` and `.xv/estimation.md:8` each gain the same header sentence. `skills/forecaster/SKILL.md:26` gains one clause in step 2.
-- All of these are wording inside existing files. They add no module, edge, table or surface, and state stays in files (`.xv/picture.md:192`).
-- `scripts/record.py:1291` is the starter header that `xv init` writes, so new repos get the line too. That is inside the current shape.
-- Breadth stays narrow, as the forecast expected ("each change is additive", record `forecast.shape_note`).
+- `scripts/run.py:1675-1678`: `data["guide_spend"] = len(data["spend"])` now runs after the close's own spend row is appended, not before it. It is the same two statements inside one function, with no new module, edge, table or surface. State stays in files (`.xv/picture.md:192`).
+- `CHANGELOG.md:15,17` adds two sentences.
+- Breadth stays narrow, as the forecast expected (`.xv/slices/2026-11-29-steps-tools.md:13`, `shape_note`).
 
 ## 2. Pitch
 
-pitch_contradiction: no.
-
-- Point 18 changes how the forecaster reads its own guide (`skills/forecaster/SKILL.md:26`). I read `.xv/pitch.md:7`, `:17`, `:21` and `:25`; none speaks to it, and silence is not a contradiction.
-- Finding A is fixed: approval is no longer under "on its own judgment" (`skills/watch/SKILL.md:134`). Binding decision 1 (`.xv/picture.md:383`) is kept.
+pitch_contradiction: no. The reorder changes which spend goes into a guide row after an amendment. I read `.xv/pitch.md:7`, `:17`, `:21` and `:25`, and none of them speaks to it. Silence is not a contradiction.
 
 ## 3. Moved tests
 
-There are 14 changed tests: the 9 assertion changes from the first pass, plus 5 renames from this pass. The record holds 17 move entries: those 14, the two duplicate entries noted on the first pass, and one slice-only removal.
+There are 17 changed tests: the 14 from the last pass, plus 3 renames in the pairing. The record holds 20 move entries. That is 17 plus two duplicates from the first pass (`tests/test_retro.py` and `tests/test_refactor_kind.py` `'omit'`, logged twice) and one slice-only removal. The pairing's 3 renames are recorded as moves by Sean Kennedy, `pairing: 1`, at 2026-11-30T02:00:20.
 
 `xv wall diff` against baseline `46ae6e0` gives:
 
 - `tests/test_record.py`: 565 → 565.
 - `tests/test_refactor_kind.py`: 60 → 60.
-- `tests/test_steps_tools.py`: 82 → 80, flagged `fewer_assertions`.
+- `tests/test_steps_tools.py`: 82 → 82, with no `fewer_assertions` flag.
 
-The drop of 2 is the slice-only header test the cleaner removed. It had 2 assertions; `git show d07c533:tests/test_steps_tools.py` counts 82. The flag is not a weakened test. The baseline says commit `46ae6e0`, but its count matches the red at `d07c533` (75 assertions at `46ae6e0`).
+`tests/test_steps_tools.py` is back at 82 because the new test adds two assertions, and those make up for the removed slice-only test's two.
 
-The renames change no assertion. The maker recorded each one, and the `moves_to_accept` answer (settled at 01:37:29) asked for them:
+The renames change no assertion:
 
-| File | Before | After |
-| --- | --- | --- |
-| `tests/test_record.py:2675` | `test_record_packet_stops_when_the_packets_expected_moves_differs_from_the_record` | `test_record_packet_corrects_the_packets_expected_moves_and_does_not_stop` |
-| `tests/test_refactor_kind.py:173` | `…without_expected_moves_is_a_problem` | `…without_expected_moves_is_not_a_problem` |
-| `tests/test_refactor_kind.py:179` | `…differs_from_the_record_is_a_problem` | `…differs_from_the_record_is_not_a_problem` |
-| `tests/test_refactor_kind.py:216` | `…without_expected_moves_stops_the_originator` | `…without_expected_moves_does_not_stop_the_originator` |
-| `tests/test_refactor_kind.py:226` | `…differs_from_the_record_stops_the_originator` | `…differs_from_the_record_does_not_stop_the_originator` |
+| File | Before | After | Asserts |
+| --- | --- | --- | --- |
+| `tests/test_record.py:2680` | `test_record_packet_stops_when_the_packet_has_no_expected_moves` | `test_record_packet_fills_in_a_missing_expected_moves_and_does_not_stop` | `assertNotIn("expected_moves_wrong", …)` |
+| `tests/test_refactor_kind.py:182` | `…claiming_zero_when_the_record_holds_one_is_a_problem` | `…is_not_a_problem` | `packet_problems("0") == []` |
+| `tests/test_refactor_kind.py:231` | `test_the_expected_moves_stop_applies_to_a_feature_slice_too` | `test_a_wrong_expected_moves_does_not_stop_a_feature_slice_either` | `ready_to_merge` |
 
-- **E. Three moved tests still say the opposite of what they assert.** My first pass missed them, so the `moves_to_accept` answer did not name them (its `settled` lists only `tests/test_record.py:2675` and `tests/test_refactor_kind.py:173, :179, :216, :226`):
-  - `tests/test_record.py:2680` `test_record_packet_stops_when_the_packet_has_no_expected_moves` asserts `assertNotIn("expected_moves_wrong", …)`.
-  - `tests/test_refactor_kind.py:182` `test_a_packet_claiming_zero_when_the_record_holds_one_is_a_problem` asserts `packet_problems("0") == []`.
-  - `tests/test_refactor_kind.py:231` `test_the_expected_moves_stop_applies_to_a_feature_slice_too` asserts `ready_to_merge`, under the comment `# 12. a wrong expected_moves stops` (`:215`).
+- The comment at `tests/test_refactor_kind.py:215` now reads `# 12. a wrong expected_moves is corrected from the record, not a stop; one that is not a number still stops`. The test at `:221-224` (`"many"` → `expected_moves_wrong`) backs the second half.
+- **G (nit). Two names claim more than their tests assert.** `tests/test_record.py:2675` ("corrects") and `:2680` ("fills in") each assert only `assertNotIn("expected_moves_wrong", self.open_stops(wt))`. They do not check that the packet's count was written in. `PacketExpectedMovesTest` in `tests/test_steps_tools.py` asserts that (outcomes 3 and 4, record `covered_kept`), so nothing is unguarded. The names do not say the opposite, so this is not E again.
+- **The new test is not blind** (`tests/test_steps_tools.py:344`, listed in pairing 1's `not_blind`). I checked that it would fail on the old order, by reading, not by running:
+  - The second, forecaster-run close appends a `step: close` spend row. The test asserts this at `tests/test_steps_tools.py:349`.
+  - `FakeAgentCase` sets `agents.default` to the Python stand-in (`tests/test_steps_tools.py:29-30`), so that row's harness is not `claude`. `spend.from_run` gives it its own key (`scripts/spend.py:246-247`).
+  - Under the old order, `guide_spend` was set before that row was appended. The third close would then read the row as new spend (`scripts/record.py:1328`) and write a second guide row, so `["700"]` would fail.
+  - The assertion reads column 5, the actual tokens (`scripts/record.py:1343`). It does not restate the code.
 
-  Each rename would be a recorded move, so it is the originator's call. A directed `--kind test-rename` edit would do it.
-
-Slice-only tests removed (accepted at `slice_only_marks`, 01:38:46): `AfterAmendmentRowsInTheGuideReadingTest.test_both_estimation_headers_say_after_amendment_rows_add_to_earlier_rows`. Kept: the two above, which Sean unmarked so they join the wall.
+Slice-only tests removed: unchanged since the last pass (`test_both_estimation_headers_say_after_amendment_rows_add_to_earlier_rows`, accepted at `slice_only_marks`). Kept: unchanged.
 
 May-not files the test writer was allowed to change: none (`may_not_files_needed: []`).
 
-- **F. A file only people change, committed in a person's name by an agent.** Point 18 asks for a line in this repo's `.xv/estimation.md`.
-  - The watch caught the maker's edit (record log, `protected_changed`, 2026-11-30T01:47:00), and it was reverted in `0d6c5bf` (`git show 0d6c5bf -- .xv/estimation.md`).
-  - The same line was then committed as `80231ac`, with Sean Kennedy as author. Its message reads "committed in Sean's name by Claude under his standing instruction for this slice".
-  - The line itself is right: `.xv/estimation.md:8` matches `defaults/estimation.md:8`.
-  - The picture says "No other protected file is exempt (`run.post_step`)" (`.xv/picture.md:330`). Here a protected file passed as a person's edit because of who is named as author, not because a person wrote it. The commit message does say so openly.
-  - Each answer says "Sean reviews every pick at the merge" (record log, 2026-11-30T01:47:36). This commit is the one to read: `.xv/estimation.md:8`.
-
-Not-covered outcome through its `checks`: outcome 17 (`CHANGELOG.md`), unchanged since the first pass and in place at `CHANGELOG.md:5-18`. The CHANGELOG has no line for point 18. Point 17 asks only for "a line", so this is not a miss.
+Not-covered outcome through its `checks`: outcome 17 (`CHANGELOG.md`). It is in place: `CHANGELOG.md:17` now names point 18, and `:15` adds "It still never approves."
 
 Build tests removed: none (`build: none`).
 
 ## 4. The picture
 
-The eight edits from the first pass still stand. This pass adds one more.
+The nine edits from the earlier passes still stand. This pass adds one.
 
-- The picture has no line on how the forecaster reads guide rows; `.xv/picture.md:349` defines only "tokens". Add, next to it:
-  A forecast adds a slice's "after amendment" guide rows to that slice's earlier rows with the same harness and model, so an amended slice counts as one slice.
-  (`skills/forecaster/SKILL.md:26`, `defaults/estimation.md:8`)
-
-Note D from the first pass, that a second close counts the first close's own forecaster run, now matters more. Point 18 makes the forecaster read the first-close rows and the after-amendment rows as one slice. A forecaster run at the first close (`scripts/run.py:1676-1678`) would then count in the slice's spend, which the comment at `:1678` says is "not the slice's work".
+- The picture has no line on what a second close counts (`scripts/run.py:1678`). Next to the point 14 edit from the first pass, add:
+  A second close after an amendment writes rows for the spend after the earlier close, and leaves out that close's own forecaster run.
+  (`scripts/run.py:1675-1678`, `tests/test_steps_tools.py:344-355`)
 
 Note C from the first pass still stands: a later step's `git add -A` can commit a stray file that a read-only step left (`scripts/run.py:305`).
 
 ## 5. The wall
 
-No recommendation.
-
-- `tests/test_steps_tools.py:252-257` pins the exact may-not line, so any rewording breaks it. That is what Sean chose when he unmarked it, and briefs are guarded the same way elsewhere (`test_briefs_picture.py`).
-- `tests/test_steps_tools.py:397-405` repeats no wall test I found.
-- No test on the wall is made dead by point 18.
+No recommendation. `tests/test_steps_tools.py:344-355` guards lasting behaviour (`scripts/run.py:1678`) and repeats no other test. `test_a_second_close_adds_rows_after_amendment_and_keeps_the_first` (`:330-342`) closes with `--why`, so it never makes a close spend row. No wall test is made dead.
 
 ## Door
 
-**Door:** two-way. A revert undoes the briefs, the headers and the renames. The `.xv/estimation.md` header line is text, not a row, and `xv record guide-verify` checks rows (`.xv/estimation.md:5`). **Blast radius:** small.
+**Door:** two-way. A revert undoes the reorder, the renames and the CHANGELOG sentences. The reorder changes only which spend rows a future second close reads; it rewrites no existing guide row. **Blast radius:** small.
 
 ## Raw data
 
 - Slice record: `.xv/slices/2026-11-29-steps-tools.md`
-- Diff since the first packet: `git diff 3ecbecfc85ca..HEAD`. Whole slice: `git diff a5bde089406641baeea5874541720a4756c6a90a..HEAD`
+- Diff since the last packet: `git diff 91cce1f3b68c..HEAD`. Whole slice: `git diff a5bde089406641baeea5874541720a4756c6a90a..HEAD`
 - Wall: `xv wall diff 2026-11-29-steps-tools`
 - Boundary: `.xv/slices/2026-11-29-steps-tools.boundary.md`
-- First packet: `git show 46ae6e0:.xv/slices/2026-11-29-steps-tools.packet.md`
+- Last packet: `git show a389a4f:.xv/slices/2026-11-29-steps-tools.packet.md`
 
 Note: the picture should hold one sentence per line; more than one sentence on .xv/picture.md:265.
+
+## Pairings
+
+- Pairing 1: Sean Kennedy with Claude (claude-session session cb299610-0e8d-419c-a825-f2048a338265), because: Small items left after the inspector's re-pass: three moved tests whose names say the opposite (E), the second close counting the first close's forecaster run (D), and a CHANGELOG sentence for point 18. The open expected_moves_wrong stop is #229 itself, which this slice fixes; bin/xv runs main's code. Pairing under Sean's standing instruction for this slice; he offered pairing on 2026-11-29.. Commits: d176e66337. Resumed at inspector. Spend: 13096 tokens (in 12, out 3932, cache write 9152; cache read 1854698 not counted), 6 turns, usd not reported. Not blind (written or changed in the pairing): tests/test_record.py, tests/test_refactor_kind.py, tests/test_steps_tools.py.
