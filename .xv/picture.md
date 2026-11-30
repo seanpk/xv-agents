@@ -201,7 +201,8 @@ Sean Kennedy sits with them.
   The record holds `build` (`none`, `{kind: exploration, ref, commit}` from `xv slice new --from`, or `{kind: kept_pick, ref, variant, commit}` from `xv prototype pick --keep`) and `build_shared` (`yes` or `no`).
   `--share-build` needs `--from` on `xv slice new`, and `--keep` on `xv prototype pick`.
   A slice from a build also has a git ref, `refs/xv/<id>/red`, which holds its red at the base, and `xv close` deletes it.
-  After a landing with no conflict, the slice also has `refs/xv/<id>/red-landed`, the red ref tip it last landed, and `xv close` deletes it too.
+  The slice also has `refs/xv/<id>/red-landed`, the last red ref commit that landed on the slice branch, and `xv close` deletes it too.
+  It moves after each pick that lands, so a later conflict does not pick that commit again (`run.land_scratch`).
   `xv slice rebase` moves it with the red ref (`run.move_red_ref`).
   The record keeps the build's commit in `build.commit`, so the slice still finds the build when its ref is deleted.
   In session mode, `xv record report <id> test-writer -` runs `scripts/run.py land-test-writer` in a subprocess, which lands the red, runs it at the base and on the build, takes the wall baseline at the base, and drops the checkout.
@@ -242,6 +243,7 @@ Sean Kennedy sits with them.
   After a landing, every red ref commit after `refs/xv/<id>/red-landed` is a candidate, and none is dropped by that match.
   When a pick conflicts and later picks remain, the watch lands the net change of the remaining picks as one commit (`run.land_as_one_change`).
   It stops with `red_conflicts_with_build` for the originator only when that change does not apply either.
+  A landing that does not apply changes nothing, so uncommitted work in the slice worktree stays (`run.land_as_one_change`).
   The red then runs on the build, and the maker's prompt names the tests that fail.
   A session test-writer step makes that checkout and names it.
   The next `xv step test-writer` or `xv close` drops a checkout that no report landed.
