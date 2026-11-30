@@ -34,12 +34,12 @@ step_start: {"agent": "forecaster", "commit": "e8d6ba3c8a973e1afd5b59012d9a05ccb
 
 ## Scenario
 
-1. Step 6 of the test writer brief (`skills/test-writer/SKILL.md`) says a test of a brief (`skills/*/SKILL.md`), a may-not line, or a rule in `docs/core.md` is never `slice_only`: it stays on the wall. (#246)
+1. Step 6 of the test writer brief (`skills/test-writer/SKILL.md`) says a test of a brief, a may-not line, or a rule in `docs/core.md` is never `slice_only`: it stays on the wall, and the config's `tests.wall_files` lists those files. (#246)
 2. The same step says "a reworded doc item" means a note for people only, such as a README line or the header of `.xv/estimation.md`, and not a brief. (#246)
-3. A `slice_only` mark whose `checks` names a file under `skills/` or `docs/core.md` sends the slice back to the test writer with no stop, naming the test and the file. (#246)
+3. A new config list, `tests.wall_files` (default `["skills/*/SKILL.md", "docs/core.md"]`), names the files whose tests stay on the wall. A `slice_only` mark whose `checks` names a file on that list sends the slice back to the test writer with no stop, naming the test and the file. A test sets the list to a path that is not in the default, such as `docs/rules-for-agents.md`, and finds that a mark on that path goes back, read from the config and not from the default. (#246)
 4. The same mark on the next pass stops for the person who set the work going, as `slice_only_marks` does today. (#246)
-5. A `slice_only` mark whose `checks` names only files in `tests.slice_only_files` (such as `CHANGELOG.md`) still goes on with no stop, as today. (#246)
-6. A `slice_only` mark whose `checks` names another file, such as `README.md`, still stops with `slice_only_marks`, as today. (#246)
+5. A `slice_only` mark whose `checks` names only files in the configured `tests.slice_only_files` still goes on with no stop, as today. A test sets that list to a path that is not in the default, such as `docs/release-notes.md`, and finds that a mark on that path goes on with no stop. (#246)
+6. A `slice_only` mark whose `checks` names a file on neither list still stops with `slice_only_marks`, as today. A test drops `CHANGELOG.md` from `tests.slice_only_files` and finds that a mark on `CHANGELOG.md` then stops. (#246)
 7. There is a line in `CHANGELOG.md`.
 
 ## May ignore
