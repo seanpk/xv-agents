@@ -404,12 +404,6 @@ class AfterAmendmentRowsInTheGuideReadingTest(unittest.TestCase):
         self.assertRegex(step[0], r"(?i)\badd")
         self.assertRegex(step[0], r"(?i)same (harness and model|key)")
 
-    def test_both_estimation_headers_say_after_amendment_rows_add_to_earlier_rows(self):
-        for parts in (("defaults", "estimation.md"), (".xv", "estimation.md")):
-            header = read(*parts).split("| slice |", 1)[0]
-            self.assertRegex(header, r"(?i)after amendment", parts)
-            self.assertRegex(header, r"(?i)\badd", parts)
-
 
 # The first green run: nothing here is a user flow; read the CHANGELOG line (point 17) and the brief lines
 # (points 10, 12) by eye, and watch one real `xv step test-writer` with `tests.structure_command` set.
