@@ -12,8 +12,9 @@ Every change to a brief, a may-not list, a standing order, or a check an agent i
   - `xv promote post` posts a draft with no local entry.
   - A deleted or whole-repo Python script with no `.py` ending is read by `xv boundary`.
   - The cleaner names a rule by the exact title of its entry; `xv retro counts` counts by that title and puts every other name in one `unlisted` row.
-  - The watch never merges or pushes to the main line on its own judgment; it runs a merge or push a person decided, on their word (the watch brief's may-not line and rule 6 in `docs/core.md`).
+  - The watch never merges or pushes to the main line on its own judgment; it runs a merge or push a person decided, on their word (the watch brief's may-not line and rule 6 in `docs/core.md`). It still never approves.
   - `xv slice amend` reopens a closed slice, and a second `xv close` adds guide rows "after amendment".
+  - The forecaster brief and the estimation guide's header say a slice's "after amendment" rows add to its earlier rows for the same harness and model, so an amended slice counts as one slice.
   - `tests.structure_command` runs after the red; a failure goes back to the test writer once with no stop, and the same failure on the next pass stops.
   - It moves no position on xtremevibing.com.
 

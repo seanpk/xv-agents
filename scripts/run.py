@@ -1672,10 +1672,10 @@ def close(slice_id, why=None, shape=None):
                         "--why", why, "--shape", (report or {}).get("shape_actual") or ""],
                        cwd=root, capture_output=True, text=True)
     data, body = record.load(root, slice_id)[1:]
-    if p.returncode == 0:
-        data["guide_spend"] = len(data["spend"])  # a second close writes rows for the spend after this
     if s:
         data["spend"].append(s)  # after the guide row: the close itself is not the slice's work
+    if p.returncode == 0:
+        data["guide_spend"] = len(data["spend"])  # a second close writes rows for the spend after this close
     data["status"], data["next"] = "closed", "none"
     import boundary as b
     data["modules_touched"] = b.change(root, data.get("base") or "HEAD", config)["touched"]

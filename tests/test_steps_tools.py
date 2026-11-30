@@ -341,6 +341,19 @@ class AmendReopensTest(FakeAgentCase):
                             for r in added), added)
         self.assertEqual(self.record()["status"], "closed")
 
+    def test_the_after_amendment_rows_leave_out_the_first_closes_own_forecaster_run(self):
+        # the setUp close took --why, so it ran no forecaster; this slice closes with one, as a real close does
+        self.amend()
+        self.spend(300)
+        sh([sys.executable, os.path.join(HOME, "bin", "xv"), "close", "s1"], self.wt)
+        self.assertEqual(self.record()["spend"][-1]["step"], "close")
+        before = len(self.rows())
+        self.amend()
+        self.spend(700)
+        self.close("the second amendment")
+        added = self.rows()[before:]
+        self.assertEqual([r.split(" | ")[5].strip() for r in added], ["700"], added)
+
 
 # -- 15, 16
 class StructureCommandTest(FakeAgentCase):

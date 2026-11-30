@@ -2677,7 +2677,7 @@ class RecordStateTest(RepoCase):
         self.packet(wt, expected="2")
         self.assertNotIn("expected_moves_wrong", self.open_stops(wt))
 
-    def test_record_packet_stops_when_the_packet_has_no_expected_moves(self):
+    def test_record_packet_fills_in_a_missing_expected_moves_and_does_not_stop(self):
         wt = self.inspector_slice()
         self.packet(wt, expected=None)
         self.assertNotIn("expected_moves_wrong", self.open_stops(wt))
