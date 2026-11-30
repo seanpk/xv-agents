@@ -1748,6 +1748,75 @@ class ThirdPassAfterOneChangeLandingTest(TwoPassSetup):
         self.assertIn(self.NOTE, self.before)
 
 
+class LaterCommitConflictsSetup(FromBuildBase):
+    """#232 outcomes 13 and 14: a red ref whose first commit lands and whose second conflicts with the build. It holds
+    no test, so a subclass re-runs none."""
+    CLASH = {"tests/test_red.py": "# the build's own test file\nBUILD_TEST = True\n"}
+    FIRST = "tests/test_red_first.py"
+    SCRATCH = "pantry/store.py"
+    NOTE = "\n# the maker's uncommitted work\n"
+
+    def first_pass_lands(self):
+        self.make_build(fixed=False, files=self.CLASH)
+        self.open_slice("--from", BUILD)
+        p = self.writer_step(FAKE_RED_MOVE_TO=self.FIRST, FAKE_RED_FILES=json.dumps([self.FIRST]),
+                             FAKE_RED_COMMAND="python3 -m unittest tests.test_red_first")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertEqual(self.open_stops(), [])
+        self.assertTrue(os.path.exists(os.path.join(self.wt, self.FIRST)), "the first pass's red did not land")
+        self.amend()
+
+    def leave_uncommitted_work(self):
+        path = os.path.join(self.wt, self.SCRATCH)
+        with open(path, "a") as f:
+            f.write(self.NOTE)
+        self.before = open(path).read()
+
+    def conflicting_pass(self):
+        """The second pass writes tests/test_red.py, which the build already has."""
+        p = self.step("test-writer")
+        self.assertEqual(p.returncode, 10, p.stdout + p.stderr)
+        self.assertIn("red_conflicts_with_build", [s["order"] for s in self.open_stops()])
+
+
+class PassThatClearsALaterConflictLandsTest(LaterCommitConflictsSetup):
+    """13. After a pass landed some red commits and stopped on a later one, the pass that clears the conflict lands."""
+
+    def clearing_pass(self):
+        self.first_pass_lands()
+        self.conflicting_pass()
+        sh(["git", "rm", "-q", "tests/test_red.py"], self.wt)
+        sh(["git", "commit", "-q", "--no-verify", "-m", "drop the build's test file"], self.wt)
+        self.xv("record", "answer", "s1", "--by", "pat", "--answer", "run it again", "--next", "test-writer",
+                "--settled", "the red stays on its ref; the next pass starts from it", cwd=self.wt)
+        return self.step("test-writer")
+
+    def test_the_clearing_pass_ends_with_no_open_stop(self):
+        p = self.clearing_pass()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn("red_conflicts_with_build", [s["order"] for s in self.open_stops()])
+        self.assertEqual(self.open_stops(), [])
+
+    def test_both_passes_red_files_are_on_the_slice_branch(self):
+        self.clearing_pass()
+        first = os.path.join(self.wt, self.FIRST)
+        second = os.path.join(self.wt, "tests", "test_red.py")
+        self.assertTrue(os.path.exists(first), "the first pass's red is gone")
+        self.assertTrue(os.path.exists(second), "the second pass's red did not land")
+        self.assertIn("def test_milk_today", open(second).read())
+
+
+class AFailedLandingKeepsUncommittedWorkTest(LaterCommitConflictsSetup):
+    """14. A landing that does not apply is undone without discarding uncommitted work in the slice worktree."""
+
+    def test_the_uncommitted_file_is_unchanged_after_a_conflicting_pass(self):
+        self.first_pass_lands()
+        self.leave_uncommitted_work()
+        self.conflicting_pass()
+        self.assertEqual(open(os.path.join(self.wt, self.SCRATCH)).read(), self.before)
+        self.assertIn(self.NOTE, self.before)
+
+
 class LandedRedStaysOnceTest(FromBuildBase):
     """#182 outcome 1: a red commit already on the slice branch is not landed again."""
 

@@ -57,7 +57,7 @@
   "tests/test_codex_step.py": 14,
   "tests/test_diff_count.py": 2,
   "tests/test_eval_ids.py": 4,
-  "tests/test_from_build.py": 348,
+  "tests/test_from_build.py": 361,
   "tests/test_guard.py": 3,
   "tests/test_init.py": 88,
   "tests/test_init_allow_list.py": 13,
@@ -105,7 +105,7 @@
   "tests/test_worktree_setup_settled.py": 21,
   "tests/test_xvlib.py": 27
  },
- "commit": "076bcb309074efb71a836e965ae8c4dc007e9800",
+ "commit": "a803facf00267dbfe6708c40c13832210d1ac3d6",
  "files": {
   "tests/data/cannot-run/cargo-load.txt": "d3e835e2490c11e3f1b7c1a00ef224a143e7badb854bddd76372f2c3a55b5dd6",
   "tests/data/cannot-run/cargo-none.txt": "7553d787f97f86d518d5fa9ec516c5226bb880a466df2f96684c69bf4595cd46",
@@ -164,7 +164,7 @@
   "tests/test_codex_step.py": "de54723ad2a77a67132a1d30114c6ffda38664c0a9b97f26ca61e748a53e44a3",
   "tests/test_diff_count.py": "244d0887a091af928f232ca1d530003e0c993ac36541e995447d755d51bc4331",
   "tests/test_eval_ids.py": "69b5b815dc54afbc107e9be3410ed563f317f40fd1cbf278c157eb40e5112f77",
-  "tests/test_from_build.py": "018fb2597db2d81662120e971ba75d5805f54ec783ecc54a2f927f08d038931d",
+  "tests/test_from_build.py": "79463da9c826270a623c6ce23e90b385f238b4f3e72e53025750ee69619eca84",
   "tests/test_guard.py": "ca4addd31074c2086571e3515fff74f8edf1ce2e97cabbc4170a93c2776b9ad2",
   "tests/test_init.py": "c86820c5669c7063099b279ab121e8e032d53605c02fe1ff5178fbff468a380d",
   "tests/test_init_allow_list.py": "d43f30e0c507fa654283c083bb8055e8d4dfea8d97ee13be5a5c4a5136117be3",
