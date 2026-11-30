@@ -1,0 +1,13 @@
+{
+ "override_rate_limit": 0.25,
+ "min_fires": 5,
+ "rules": [
+  {
+   "rule": "unlisted",
+   "fired": 7,
+   "overridden": 0,
+   "rate": 0.0,
+   "flag": false
+  }
+ ]
+}

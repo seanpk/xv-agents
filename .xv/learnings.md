@@ -18,6 +18,14 @@ An entry with three or more sightings that still splits people is marked `(watch
 
 ## Open
 
+### 2026-11-29: The watch added a mechanism to the scenario that the person had not asked for
+- added: 2026-11-29 by Sean Kennedy
+- from: 2026-11-29-brief-marks, the scenario edit c0be77e (outcome 3 became a new `tests.wall_files` list with a send-back), Sean's question after it ("did you invent a new list, or was that list already there?"), amendment outcome 8 (drops outcomes 3 and 4), and pairing 1 `why`
+- miss: Sean asked that outcomes 5 and 6 read the existing `tests.slice_only_files` from the config instead of a hard-coded default. The watch, rewriting the scenario, also turned outcome 3 into a new config list and a new send-back that nobody had asked for. The maker built it before Sean saw it, and Sean dropped it. It cost about $1.90 of thrown-away work (test writer, maker, cleaner, first inspector), a pairing, and a second inspector pass. The lesson: when the watch writes or rewrites a scenario, it asks before adding a new setting, stop or send-back the person did not name.
+- rule: The watch added a mechanism to the scenario that the person had not asked for
+- seen: [seanpk/xv-agents@2026-11-29]
+
+
 ### 2026-11-29: The watch's words to an agent asked it to change a protected file
 - added: 2026-11-29 by Sean Kennedy
 - from: 2026-11-29-steps-tools, `protected_changed` at 2026-11-30T01:47:00 (cause "watch: the amendment asked the maker to change a protected file"; `maker.protected_changed: [".xv/estimation.md"]`)
