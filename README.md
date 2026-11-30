@@ -24,7 +24,7 @@ XV is the method. This repo is the mechanics: how the agents run, what they may 
 ## Install
 
 ```sh
-git clone --branch v0.6.8 https://github.com/seanpk/xv-agents ~/src/xv-agents
+git clone --branch v0.6.9 https://github.com/seanpk/xv-agents ~/src/xv-agents
 python3 ~/src/xv-agents/bin/xv install
 ```
 
@@ -371,7 +371,7 @@ A pairing's spend counts in the slice's actual and in the budget check: `xv pair
 - `xv inspect --base <base>` on every pull request, which runs the inspector on the slice record in the change, or on the bare diff when there is none, posts the inspection report as a comment, and fails the check only when the packet calls for two people;
 - `xv listen run` on a schedule, which gathers errors, usage and feedback from the sources in the config, runs the field listener, fails if the field report ranks, pushes it on a branch, and opens a pull request for the chief engineer when the repo lets Actions open one.
 
-No step in any of them approves or merges. That is a promise of the workflows, not of GitHub: a workflow token can approve when the repo setting "Allow GitHub Actions to create and approve pull requests" is on, so the inspector example says to keep it off. The examples pin `v0.6.8`; upgrade by changing the ref.
+No step in any of them approves or merges. That is a promise of the workflows, not of GitHub: a workflow token can approve when the repo setting "Allow GitHub Actions to create and approve pull requests" is on, so the inspector example says to keep it off. The examples pin `v0.6.9`; upgrade by changing the ref.
 
 ### The project layer
 
