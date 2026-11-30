@@ -38,8 +38,8 @@ step_start: {"agent": "forecaster", "commit": "ecc50cfb86b2abd3e010c0669f37d44d1
 2. `xv pairing end` runs the suite (`tests.command`) and writes the result to the record's `suite`, with its output, so the inspector reads the run after the pairing, not the last one before it. (#230)
 3. When the packet's front matter has no `expected_moves`, `xv record packet` writes the record's count into it, and the slice does not stop on `expected_moves_wrong`. (#229)
 4. When the packet's `expected_moves` differs from the record's count, `xv record packet` writes the record's count into it, says so in the slice log, and the slice does not stop. (#229)
-5. When `xv init` finds a file-sync marker in the repo or a folder above it (`.stfolder` for Syncthing, `.dropbox` for Dropbox, a `.sync_*.db` file for Nextcloud or ownCloud, or a path under `Library/Mobile Documents` for iCloud), it writes a `worktrees` path outside the repo, under the user's cache folder (`$XDG_CACHE_HOME`, or `~/.cache`, then `xv/worktrees/<repo name>`), and says why in `worktrees_why`, naming the marker it found. (#223)
-6. When `xv init` finds no sync marker, it writes `.xv/worktrees` as it does today. (#223)
+5. `worktrees` in `.xv/config.yml` (or its `path` in the block form) may start with `~`, which xv expands to the user's home folder, so a repo can keep its slice worktrees outside the repo, such as `~/.cache/xv/worktrees/<repo name>`. An absolute path keeps working as it does today. (#223)
+6. `defaults/config.yml` shows such a path as a commented example, and says why a repo would use one: the repo sits in a folder that a sync tool or a test runner should not see the worktrees in. (#223)
 7. `xv promote post` on a draft with no local entry (no `entry_file` in its front matter) posts it, writes the posted record, and exits 0 with the result, with no traceback. (#237)
 8. A slice that deletes an executable file with a Python shebang and no `.py` ending lists it in `touched`, as it does for a deleted `.py` file. (#234)
 9. `xv boundary` for the whole repo lists the tables and surface paths it finds in an executable file with a Python shebang and no `.py` ending, as it does in a `.py` file. (#234)
@@ -56,7 +56,7 @@ step_start: {"agent": "forecaster", "commit": "ecc50cfb86b2abd3e010c0669f37d44d1
 
 - Running read-only steps without edit permission in each harness (#226, part 1); the stray-file check is enough for this slice.
 - Setting tests.structure_command in this repo's own .xv/config.yml; a person does that after the merge.
-- File-sync tools other than the four named.
+- Finding a sync tool on its own; the repo sets the path.
 
 ## Recording
 
