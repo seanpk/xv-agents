@@ -118,3 +118,9 @@ Note: the picture should hold one sentence per line; more than one sentence on .
 ## From the cleaner
 
 - Shape proposal, for people: DEFAULT_WALL_FILES in scripts/orders.py repeats DEFAULT_CONFIG['tests']['wall_files'] in scripts/xvlib.py; one shared constant would remove the duplicate, but it touches another module and changes where the fallback lives, so I left it.
+
+## Directed edits after the inspector
+
+- tests/test_run.py (test-remove): directed by Sean Kennedy
+- tests/test_run.py (test-remove): directed by Sean Kennedy
+- tests/test_run.py (test-remove): directed by Sean Kennedy

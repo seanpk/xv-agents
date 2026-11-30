@@ -1966,20 +1966,6 @@ class SliceOnlyFilesListTest(WatchLoopSetup):
         self.assertEqual(stop["seat"], "originator")
         self.assertIn("Red.test_line", stop["question"])
 
-    def test_the_default_config_has_no_wall_files(self):
-        # outcome 8: outcomes 3 and 4 are dropped; the brief is the fix
-        self.assertNotIn("wall_files", open(os.path.join(HOME, "defaults", "config.yml")).read())
-
-    def test_a_mark_on_a_file_the_config_lists_as_slice_only_goes_on_with_no_stop(self):
-        wt = self.configure(["docs/release-notes.md"])
-        p = self.run_mark(wt, "docs/release-notes.md")
-        self.assertNotEqual(p.returncode, 10, p.stdout + p.stderr)
-        self.assertEqual(self.rec()["next"], "maker")
-
-    def test_a_mark_on_a_file_not_on_the_list_stops_with_slice_only_marks(self):
-        wt = self.configure(["CHANGELOG.md"])
-        self.assert_marks_stop(self.run_mark(wt, "README.md"))
-
     def test_a_mark_on_changelog_stops_when_the_config_drops_it_from_slice_only_files(self):
         wt = self.configure(["docs/release-notes.md"])
         self.assert_marks_stop(self.run_mark(wt, "CHANGELOG.md"))
