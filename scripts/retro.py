@@ -21,6 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import agentcli  # noqa: E402
+from check import parse_entries  # noqa: E402
 import prompt as promptlib  # noqa: E402
 from spend import slice_spend, totals  # noqa: E402
 from xvlib import (XV_DIR, XVError, die, emit, git, load_config, main_root, read_doc,  # noqa: E402
@@ -99,17 +100,29 @@ def reworked(slices, root):
     return {m: sorted(ids) for m, ids in sorted(by_module.items()) if limit and len(ids) >= limit}
 
 
+def norm_title(text):
+    return re.sub(r"\s+", " ", text).strip().lower()
+
+
 def counts(root, config=None):
     config = config or load_config(root)
     fired, overridden = {}, {}
+    titles = {}
+    for name in ("standards.md", "rules.md"):
+        path = os.path.join(root, XV_DIR, name)
+        if os.path.exists(path):
+            for e in parse_entries(path):
+                titles.setdefault(norm_title(e["entry"]), e["entry"])
     for _, d, _ in records(root):
         for rep in (d.get("checks") or {}).get("reports", []):
             if rep.get("agent") != "cleaner":
                 continue
             for a in rep.get("applied") or []:
                 rule = (a.get("rule") if isinstance(a, dict) else str(a)) or ""
-                rule = re.sub(r"^\.xv/standards\.md:\s*", "", rule).strip()
+                rule = re.sub(r"^\.xv/(?:standards|rules)\.md:\s*", "", rule).strip()
                 if rule and not rule.startswith(("baseline", "brief:")):  # a step the brief names is not a standard
+                    # a fire counts under the entry whose title it names; every other name is one `unlisted` row
+                    rule = titles.get(norm_title(rule), "unlisted")
                     fired[rule] = fired.get(rule, 0) + 1
         for o in d.get("overrides") or []:
             rule = (o.get("rule") or "").strip()

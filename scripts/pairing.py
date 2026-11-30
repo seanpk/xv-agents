@@ -25,6 +25,7 @@ import packet as packetlib  # noqa: E402
 import record  # noqa: E402
 import spend as spendlib  # noqa: E402
 import wall  # noqa: E402
+from suite import run_suite  # noqa: E402
 from xvlib import XVError, agent_name, die, emit, git, load_config, match_any, now, record_path, repo_root, slice_root, solo  # noqa: E402
 
 RESUME = ("maker", "cleaner", "inspector", "test-writer")
@@ -206,6 +207,10 @@ def cmd_end(a):
         raise XVError("these old test files lost or changed a line in the pairing, and no move is recorded for them "
                       "in it: " + ", ".join(missing) + f". Record each with `xv record move {a.id} --file <file> "
                       "--assertion '<was; now>' --why '<why>'`; it is recorded in the person's name")
+    suite, suite_out = run_suite(root, config, data.get("base"), a.id)
+    if suite:  # the inspector reads the run after the pairing, not the last one before it
+        data["suite"] = suite
+        data["checks"].setdefault("pairing", {}).update(suite=suite, suite_output=(suite_out or "")[-800:])
     ended = now()
     head = git(["rev-parse", "HEAD"], root).strip()
     log = [line.split("\t", 1) for line in

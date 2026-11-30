@@ -85,7 +85,8 @@ Sean Kennedy sits with them.
   A move recorded before `--line` existed keeps the old name check.
   After the maker and the cleaner, `moves` compares each test file that changed since the wall baseline, or that the record already holds as expected, with the slice's base and a test file the slice added with its newest `red` commit, against `expect_moves` and `renames`.
   It records a fit as a move marked `expected`, which replaces a hand-recorded entry for the same file.
-  After the inspector, `expected_moves_wrong` stops for the originator when the packet's `expected_moves` does not match the record.
+  After the inspector, `xv step` and `xv record packet` write the record's count into the packet's `expected_moves` when it is missing or differs, and the slice log says so (`packet.correct_expected_moves`).
+  `expected_moves_wrong` stops for the originator only when the value is not a whole number.
   One move is recorded once.
   Two tellings that differ only in whitespace or commas are one move; `==` and `!=` stay two (`record.move_words`).
   `xv record report` for the maker and the cleaner runs the expected-move and wall checks.
@@ -94,8 +95,10 @@ Sean Kennedy sits with them.
   An old note is stripped only where it starts a line (`packet.note_crowded_picture_lines`).
   When no stop blocks, `orders` also returns a send-back with seat `watch`, naming where the slice goes and the misses: `change_misses_scenario` after the inspector, `report_misses_outcome` after the test-writer step.
   `orders.verdict` also returns `next`.
+  When `tests.structure_command` is set, the test-writer step runs it; a failure sends the slice back to the test writer with its output, and the same failure on the next pass stops for the originator (`structure_failed`).
   After the test-writer step, `next` is `cleaner` when the red failed on the base and passes on the build.
   The watch commits each step's work, the cleaner's too (`run.commit_step`, decision 94).
+  A read-only step's files outside its own output are left uncommitted in the worktree (`run.commit_step`, `run.commit`'s `leave`).
   It makes the cleaner's commit only when a file outside `.xv/` changed; otherwise HEAD stays and the record's edits wait for the next commit.
   One function, `record.apply_verdict`, writes the stop or the send-backs, and `next`, on `xv step`, `xv run`, `xv record packet`, and `xv record answer` after a directed edit; it adds no second open stop of the same order.
   After a directed edit, `orders.verdict` does not fire the order the answer closed or any order bundled with it, `ready_to_merge` included, and the answer's `--next` stands.
@@ -139,6 +142,7 @@ Sean Kennedy sits with them.
   A stop keeps `fired_questions`, the questions of every `red_misses_scenario` that fired with it; an answer given with `--no-test <N>` keeps `no_test`.
   `retro.reworked` finds the modules that at least `limits.rework_slices` closed, sent-back slices touched; `due` and the retro prompt both use it on slices created since the last retro.
   `retro.accept` only prints the `xv slice new --kind refactor` command for a candidate of kind `refactor`.
+  `xv retro counts` counts a cleaner fire under the `.xv/standards.md` or `.xv/rules.md` entry whose title it names, and puts every other name in one `unlisted` row.
   After the test-writer step, `slice_only_marks` lists slice-only marks for the person who set the work going; they accept the marks or run `xv record unmark`.
   An answer to `slice_only_marks`, or an answer that bundles it, marks every listed mark `accepted`.
   An accepted mark is kept when the scenario runs again and is not asked about again.
@@ -181,6 +185,7 @@ Sean Kennedy sits with them.
   When init cannot tell whether the repo is private (no `gh`, a failed `gh`, or no remote), it writes `promote.include_name: false` and says why in `include_name_why`.
   When it finds no module, it says why in `modules_why`.
   `worktrees:` may be a path or a block with `path`, `base`, `setup` and `teardown`; `{worktree}` is substituted already shell-quoted.
+  `worktrees` (or its `path`) may start with `~`, which xv expands to the home folder, so the worktrees can live outside the repo.
 - This repo's suite runs through `tests/run.py --shard i/n --jobs k` (standard library; unittest output, one process per job, each printed in turn).
   It fails, naming the file, when a `test_*.py` gives no test, and when fewer tests ran than were collected.
   So a test class that skips in `setUpClass` with `unittest.SkipTest` fails the run, because its tests never count as run.
@@ -191,10 +196,14 @@ Sean Kennedy sits with them.
 - No database.
   State is files: `.xv/slices/<id>.md` (front matter plus log), `.xv/decisions/`, `estimation.md`, `learnings.md`, `config.yml`.
   The slice record also holds `reports_before_amend`, the report count at the last amendment.
+  `xv slice amend` on a closed slice sets it back to open, and the log says it was reopened.
+  The slice record also holds `guide_spend`, the spend count at the last `xv close`, after that close's own forecaster run.
+  A second `xv close` after an amendment writes guide rows for the spend after that count, with a `why` that starts with "after amendment", and leaves out the earlier close's own forecaster run.
   The slice record also holds `pairings`, one entry per pairing, which only `xv pairing start` and `xv pairing end` write.
   While a pairing is open, `xv step`, `xv run`, `xv close`, `xv slice rebase` and `xv record report` refuse on the slice.
   A pairing's spend row has `step: pairing` and counts in the budget.
-  Each slice has a git branch `xv/<id>` and a worktree under `.xv/worktrees/`.
+  `xv pairing end` runs `tests.command` and writes `suite` and `checks.pairing.suite_output`.
+  Each slice has a git branch `xv/<id>` and a worktree under the `worktrees` path, `.xv/worktrees/` by default.
   The branch starts from `--base`, else `worktrees.base`, else `origin/HEAD`, else HEAD.
   With `xv slice new --from <ref>` the branch starts at the build, and `base` stays the merge target.
   `xv slice new --from` sets each `.xv/` file the build changed back to the base's copy, and the slice log names each one with the build commit (`xvlib.drop_layer_edits`).
@@ -348,6 +357,7 @@ Sean Kennedy sits with them.
   A maker run inside `xv slice rebase` counts too (Sean, 2026-11-05).
 - "Tokens" in a budget, forecast, guide row or retro means input + output + cache write, with no cache reads, since 2026-10-26 (#28).
   Guide rows from before then counted cache reads and are not rewritten.
+  A forecast adds a slice's "after amendment" guide rows to that slice's earlier rows with the same harness and model, so an amended slice counts as one slice.
 - "The budget" is the slice budget and covers every step after the pick.
   "Prototype budgets" are the per-variant ones (2026-10-27, #34, #36).
 - `settled` is what an answer made true, written by the watch as the person's scribe; the person's words stay in `answer`.

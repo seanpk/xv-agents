@@ -11,6 +11,9 @@ record_home: file
 # the repo. Not under .git/: Claude Code refuses writes there. If your test
 # runner scans hidden directories, add .xv/worktrees to its ignore list.
 worktrees: .xv/worktrees
+# Or a path outside the repo, with ~ for your home folder. Use one when the repo
+# sits in a folder that a sync tool or a test runner should not see the worktrees in:
+# worktrees: ~/.cache/xv/worktrees/my-repo
 # Or a block, to start slices from the right base and set each worktree up:
 # worktrees:
 #   path: .xv/worktrees
@@ -36,6 +39,9 @@ tests:
   # The red command's form, when the suite is too big to run for a red check.
   # A red command that does not fit this form goes back to the test writer.
   # red_command: "python3 -m unittest {modules}"
+  # A check on the red's structure, run after the test-writer step. When it fails, the
+  # slice goes back to the test writer with its output; the same failure twice stops.
+  # structure_command: "python3 scripts/check_red_structure.py"
   # Files whose tests are always slice-only: a mark on a test that checks one of
   # these is accepted with no stop. The test writer's report names the file.
   slice_only_files: ["CHANGELOG.md"]

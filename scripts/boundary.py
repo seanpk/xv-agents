@@ -276,12 +276,13 @@ def change(root, base, config=None):
     config = config or load_config(root)
     bp, bread = at_ref(root, base)
     wp, wread = at_worktree(root)
-    before = graph(bread, bp, config, ref_scripts(root, base, bread))
+    base_scripts = ref_scripts(root, base, bread)
+    before = graph(bread, bp, config, base_scripts)
     after = graph(wread, wp, config, worktree_scripts(root, wp))
     tables, surfaces = diff_mentions(root, base, config)
     changed = sorted(set(git(["diff", "--name-only", base], root).split()) |
                      set(git(["ls-files", "--others", "--exclude-standard"], root).split()))
-    touched = sorted({module_of(p, config) for p in source_files(changed, config, root)})
+    touched = sorted({module_of(p, config) for p in source_files(changed, config, root, base_scripts)})
     res = {
         "base": base,
         "touched": touched,
@@ -329,7 +330,7 @@ def whole(root, config=None):
         g["edges"], g["modules"] = sorted(edges), sorted(set(g["modules"]) | modules)
         g["source"] = "dependency-cruiser"
     tables, surfaces = set(), set()
-    for p in source_files(wp, config):
+    for p in source_files(wp, config, root):
         text = wread(p) or ""
         for groups in TABLE.findall(text):
             name = next((x for x in groups if x), None)

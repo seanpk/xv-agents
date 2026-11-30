@@ -96,10 +96,12 @@ def changed_files(root, since):
     return sorted(files)
 
 
-def commit(root, message, paths=None):
+def commit(root, message, paths=None, leave=None):
     if os.environ.get("XV_NO_COMMIT"):
         return None
     git(["add", "-A"] + (["--"] + paths if paths else []), root)
+    if leave:  # files the commit must not take: they stay in the worktree, uncommitted
+        git(["reset", "-q", "--"] + list(leave), root)
     if subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=root).returncode == 0:
         return None
     git(["commit", "-q", "--no-verify", "-m", message], root)
@@ -312,6 +314,9 @@ def cmd_slice_amend(a):
     data["next"] = "test-writer"
     data["reports_before_amend"] = len((data.get("checks") or {}).get("reports") or [])
     body = record.log_line(body, a.by, "amended the scenario")
+    if data.get("status") == "closed":
+        data["status"] = "open"
+        body = record.log_line(body, "watch", "reopened: the slice was closed and the scenario was amended")
     record.save(path, data, body)
 
 
@@ -898,6 +903,8 @@ def step(agent, slice_id, review_again=False):
     landed = land_scratch(root, scratch, data, config, report or {}) if scratch else None
     checks = post_step(agent, root, data, config, head_before, pre, report or {}, landed)
     data["checks"][agent] = checks
+    if checks.get("expected_moves_fixed"):
+        body = record.log_line(body, "watch", checks["expected_moves_fixed"])
     if isinstance(data.get("step_start"), dict):
         data["step_start"]["ended"] = True  # a move between steps reads HEAD, not this step's start
     data["status"] = "working"
@@ -1283,6 +1290,11 @@ def post_step(agent, root, data, config, head_before, pre, report, landed=None):
             wb = wall_baseline(root, data, config)
         if wb:
             data["wall_baseline"] = wb
+        structure = (config.get("tests") or {}).get("structure_command")
+        if structure and isinstance(structure, str):
+            code, out = shell(structure, root, tests_timeout(config))
+            if code != 0:
+                checks["structure_failed"] = (out or "").strip()[-800:] or f"exit code {code}"
     if agent == "maker" and data.get("prototype_sessions"):
         checks["reused_prototype_context"] = (data["spend"][-1].get("session") in data["prototype_sessions"])
     if agent in ("maker", "cleaner"):
@@ -1547,7 +1559,8 @@ def commit_step(agent, root, slice_id, checks):
         code_changed = [f for f in changed_files(root, "HEAD") if not f.startswith(XV_DIR + "/")]
         if not code_changed:
             return  # the cleaner changed nothing: the watch makes no commit, and `cleaner_commit` stays empty
-    commit(root, f"xv({slice_id}): {messages[agent]}")
+    read_only = agent in ("forecaster", "inspector")
+    commit(root, f"xv({slice_id}): {messages[agent]}", leave=checks.get("wrote") if read_only else None)
 
 
 # The wall and the boundary diagram arrive with their own scripts; until a repo
@@ -1661,6 +1674,8 @@ def close(slice_id, why=None, shape=None):
     data, body = record.load(root, slice_id)[1:]
     if s:
         data["spend"].append(s)  # after the guide row: the close itself is not the slice's work
+    if p.returncode == 0:
+        data["guide_spend"] = len(data["spend"])  # a second close writes rows for the spend after this close
     data["status"], data["next"] = "closed", "none"
     import boundary as b
     data["modules_touched"] = b.change(root, data.get("base") or "HEAD", config)["touched"]
