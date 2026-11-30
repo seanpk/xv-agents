@@ -3,9 +3,9 @@ slice: 2026-11-29-brief-marks
 shape_change: no
 pitch_contradiction: no
 change_misses_scenario: no
-picture_change: yes
-shape_breadth: narrow
-moved_tests_count: 0
+picture_change: no
+shape_breadth: none
+moved_tests_count: 2
 expected_moves: 0
 door: two-way
 blast_radius: small
@@ -13,114 +13,107 @@ blast_radius: small
 
 # Packet: Brief tests stay on the wall: the test writer brief agrees with the rule (#246)
 
-No stop for two people. The merge is Sean Kennedy's, with one picture edit to accept and two gaps to weigh (a mixed set of marks, and the duplicated default), both under check 4.
+No stop for two people. The merge is Sean Kennedy's. There are three wall recommendations to weigh (check 5): each new test restates a test already on the wall, or guards only that a key which never shipped stays absent.
+This is a re-pass after pairing 1 (`0661896`), which dropped `tests.wall_files` (outcome 8). My earlier picture edit and my two wall-file findings are withdrawn, because the code they were about is gone.
 
 ## The scenario
 
-Step 6 of the test writer brief says a test of a brief, a may-not line, or a rule in `docs/core.md` is never `slice_only`, and that "a reworded doc item" is a note for people only, not a brief.
-A new config list, `tests.wall_files` (default `skills/*/SKILL.md`, `docs/core.md`), names files whose tests stay on the wall.
-A `slice_only` mark that checks a file on that list goes back to the test writer once with no stop, naming the test and file; the same mark on the next pass stops as `slice_only_marks`.
-Marks on `tests.slice_only_files` still go on with no stop; marks on neither list still stop.
-Outcomes 3, 5 and 6 read the lists from the config, not the defaults.
-A CHANGELOG line.
-May ignore: tests of briefs removed by earlier slices; a mark with no `checks` field.
+Step 6 of the test writer brief says that a test of a brief, a may-not line, or a rule in `docs/core.md` is never `slice_only`, and stays on the wall.
+It also says that "a reworded doc item" is a note for people only, such as a README line or the header of `.xv/estimation.md`, and is not a brief.
+Amendment 8 drops outcomes 3 and 4: there is no `tests.wall_files` and no send-back, so a mark on a brief stops as `slice_only_marks`, as it does today.
+Marks on the configured `tests.slice_only_files` still go on with no stop, and marks on any other file still stop (outcomes 5 and 6). The lists are read from the config.
+The slice adds a CHANGELOG line (outcome 7).
+It may ignore tests of briefs that earlier slices removed, and a mark with no `checks` field.
 
 ## The recording
 
-None; a feature. Replay: `cd tests && python3 -m unittest test_run.WallFilesTest test_briefs_picture.TestWriterCatchesTest`.
-Before (red commit `b4e3fa8`): failures=6, e.g. "step 6 does not say a reworded doc item is a note for people only" (record `checks.test-writer.red_output`).
-After (HEAD `50c114f`, run by me): `Ran 25 tests ... OK`. Whole suite green after the maker and the cleaner (record `checks.cleaner.suite_output`: 1646 tests, OK).
+None; this is a feature. Replay: `cd tests && python3 -m unittest test_run.SliceOnlyFilesListTest test_briefs_picture.TestWriterCatchesTest`.
+Before (red `b4e3fa8`): failures=6 (record `checks.test-writer.red_output`).
+After (HEAD `0661896`, run by me): `Ran 21 tests ... OK`. The pairing's whole-suite run: 1642 tests, OK (record `checks.pairing.suite_output`).
 
 ## The boundary diagram
 
-From `.xv/slices/2026-11-29-brief-marks.boundary.md`, as given:
-modules touched `scripts/orders`, `scripts/xvlib`; modules added or removed: none; edges added or removed: none; outbound calls added: none; tables: none; surfaces added or removed: none; shape hints: none.
+From `.xv/slices/2026-11-29-brief-marks.boundary.md`, as given: modules touched none, added none, removed none; edges added none, removed none; outbound none; tables none; surfaces none; shape hints none.
 
 ## What the suite asserts after
 
-- `test_briefs_picture.TestWriterCatchesTest` (two new tests): step 6 of `skills/test-writer/SKILL.md` has a paragraph with "never", `slice_only`, `wall_files`, `docs/core.md` and "may-not"; and one with "reworded doc item", "people" and `.xv/estimation.md`.
-- `test_run.WallFilesTest` (eight new tests), each setting both lists in the config:
-  the default config lists `skills/*/SKILL.md` and `docs/core.md` as `wall_files`;
-  a mark on a configured wall file (`docs/rules-for-agents.md`) sends the slice back to the test writer with no open stop and no maker run;
-  the log and the next test-writer prompt name the test and the file;
-  a default wall file (`docs/core.md`) is not sent back when the config lists another path, and stops as `slice_only_marks`;
-  the same mark on the next pass stops as `slice_only_marks` for the originator;
-  a mark on a configured slice-only file (`docs/release-notes.md`) goes on to the maker;
-  a mark on a file on neither list (`README.md`) stops;
-  a mark on `CHANGELOG.md` stops when the config drops it from `slice_only_files`.
-- No old assertion moved: the test files' diff is additions only (`git diff --stat`: 2 deletions, in `scripts/orders.py` and `skills/test-writer/SKILL.md`).
+- `tests/test_briefs_picture.py:136`: step 6 has a paragraph that contains "never", `slice_only`, "stays on the wall", `docs/core.md` and "may-not".
+- `tests/test_briefs_picture.py:141`: a paragraph contains "reworded doc item", "people" and `.xv/estimation.md`.
+- `tests/test_run.py:1969`: `defaults/config.yml` does not contain `wall_files`.
+- `tests/test_run.py:1973`: with `slice_only_files: ["docs/release-notes.md"]`, a mark on that file goes on to the maker.
+- `tests/test_run.py:1979`: with `["CHANGELOG.md"]`, a mark on `README.md` stops as `slice_only_marks` for the originator.
+- `tests/test_run.py:1983`: with `["docs/release-notes.md"]`, a mark on `CHANGELOG.md` stops.
+- No code changed: `git diff b12abbd..HEAD --stat` touches only `CHANGELOG.md`, `skills/test-writer/SKILL.md`, the two test files and the slice files. `scripts/orders.py`, `scripts/xvlib.py` and `defaults/config.yml` are back at the base.
 
 ## 1. Shape
 
-shape_change: no. shape_breadth: narrow, as the forecast expected ("the test writer brief's step 6 wording, one slice_only check in the marks code, the new tests and one CHANGELOG line").
+shape_change: no. shape_breadth: none. This is narrower than the forecast's "narrow", which expected "one slice_only check in the marks code".
 
-- The boundary diagram has no shape hints, no edges added or removed, and no module added (`.xv/slices/2026-11-29-brief-marks.boundary.md`, "Shape hints: none", "Edges: added: none").
-- The one new import is the standard library: `scripts/orders.py:18` `+from fnmatch import fnmatchcase`. It is not an edge between modules; `.xv/picture.md:40` "`orders` reaches `names`, `spend` and `xvlib`" stays true.
-- A new config key is not a new module or surface: `defaults/config.yml:48` `+  wall_files: ["skills/*/SKILL.md", "docs/core.md"]` and `scripts/xvlib.py:387`, beside the existing `slice_only_files`. The `xv` CLI gains no command or flag.
-- The forecast did not name the two config defaults (`defaults/config.yml`, `scripts/xvlib.py`); they are the list outcome 3 asks for, so the breadth is still narrow.
+- The boundary diagram lists no touched module and no shape hints (`.xv/slices/2026-11-29-brief-marks.boundary.md`, "touched: none", "Shape hints: none").
+- The pairing removed the only code and config changes. It removed `-from fnmatch import fnmatchcase`, `-DEFAULT_WALL_FILES` and `-def wall_marks` (`scripts/orders.py:18-50`), `-"wall_files": [...]` (`scripts/xvlib.py:387`) and `-  wall_files: [...]` (`defaults/config.yml:48`). No config key and no order is added.
 
 ## 2. Pitch
 
 pitch_contradiction: no. I read `.xv/pitch.md:19-25`.
-The change keeps brief tests on the wall, which serves "xv-agents makes it easy ... to vibe with discipline" (`.xv/pitch.md:7`).
-It serves no one the pitch excludes and does not touch "not for people or projects that will not trust agents to write production code" (`.xv/pitch.md:25`).
+A brief rule that keeps brief tests on the wall serves "to vibe with discipline" (`.xv/pitch.md:7`).
+It touches no one named under "Who it is not for" (`.xv/pitch.md:25`).
 
 ## 3. Moved tests
 
-| File | Before | After | Why (the maker's record) | Forced by the scenario? |
+Against the slice's base, no test that was on the wall changed: the test-file diff from `b12abbd` is additions only.
+`xv wall diff` reports `tests/test_run.py` 703 → 688 assertions, but its baseline (`.xv/slices/2026-11-29-brief-marks.wall.json`) was written at the red `b4e3fa8`, so the drop is the slice's own red tests.
+
+| File | Before | After | Why (the record) | Forced by the scenario? |
 | --- | --- | --- | --- | --- |
-| none | | | | |
+| `tests/test_briefs_picture.py:136` | step 6 paragraph must contain `wall_files` | must contain "stays on the wall" | "Sean dropped outcomes 3 and 4 (tests.wall_files); outcome 8 says the brief states the rule without a config list." (Sean Kennedy, pairing 1) | Yes. Outcome 8: "the brief test for outcome 1 finds the rule in step 6 without a config list". It asserts the same number of terms, so it does not assert less. |
+| `tests/test_run.py:1930-1985` | `WallFilesTest`: 8 tests, including send-back, naming, the default list and the repeat stop | `SliceOnlyFilesListTest`: 4 tests; the 5 wall-file tests are removed, and `test_the_default_config_has_no_wall_files` is added | "Sean dropped outcomes 3 and 4 (outcome 8); the tests for 5 and 6 stay and read the list from the config." (Sean Kennedy, pairing 1) | Yes. Outcome 8 drops outcomes 3 and 4, which those five tests covered (record `covered_kept`). The tests for outcomes 5 and 6 keep their assertions; only the `wall_files` argument goes. |
 
-`xv wall diff 2026-11-29-brief-marks`: changed `[]`, deleted `[]`, fewer_assertions `[]`. The record's `moved_tests` and `old_tests_to_move` are `[]`, and the maker's and cleaner's wall checks are `"ok": true` with no unrecorded moves.
-
-Slice-only tests removed: none. Kept: none (the record's `slice_only` is `[]`).
-May-not files the test writer allowed (`may_not_files_needed`): none.
-Not-covered outcome 7 went on because it checks `CHANGELOG.md` (record log, 03:36:13). The line is there, in the right place: first item under `## Unreleased`, `CHANGELOG.md:7` `+- A test of a brief, a may-not line, or a rule in docs/core.md stays on the wall (#246, decided by Sean Kennedy)...`.
-
+The pairing wrote these tests, so they are not blind. I checked each one against the scenario and not against the code. None restates the code under test or checks itself, and the red command passes at HEAD.
+Slice-only tests removed: none. Kept: none (record `slice_only: []`).
+May-not files the test writer allowed: none (`may_not_files_needed: []`).
+Not-covered outcome 7 (`CHANGELOG.md`, which `tests.slice_only_files` lists): the line is there and in the right place, as the first item under `## Unreleased` (`CHANGELOG.md:7-10`). It names #246 and Sean Kennedy, and it says "It moves no position on xtremevibing.com", as `.xv/rules.md:17` asks.
 Build tests removed: none (`build: none`).
 
 ## 4. The picture
 
-picture_change: yes.
-
-- `.xv/picture.md:149` says only `tests.slice_only_files` decides a mark without asking; the slice adds a second list. Proposed lines after it, each indented as the lines around it:
-
-  A mark whose `checks` matches a pattern in `tests.wall_files` (default `skills/*/SKILL.md` and `docs/core.md`, matched with `fnmatchcase`) goes back to the test writer as `slice_only_wall`, with no stop, naming the test and the file.
-  The same mark on the next pass is listed in `slice_only_marks` for the person who set the work going.
-  A test of a brief, a may-not line, or a rule in `docs/core.md` is never `slice_only`.
-
-Findings for the person (not scenario misses; no scenario line covers them):
-
-- **A wall mark beside another mark is never sent back and is not named in the stop** (`scripts/orders.py:246-249`).
-  `scripts/orders.py:246-249` drops fresh wall marks from `marks` before `slice_only_marks` fires; the send-back sits under `if not any(f["blocking"] for f in out):` (`scripts/orders.py:448`, `:459`).
-  With one mark on `docs/core.md` and one on `README.md` in the same report, the blocking `slice_only_marks` stop lists only the `README.md` mark, and the send-back does not fire.
-  `.xv/picture.md:147` "An answer to `slice_only_marks` ... marks every listed mark `accepted`" means the wall mark stays unaccepted and unasked; what happens to it after the answer depends on `--next`.
-  The scenario tests each mark alone (`tests/test_run.py:1953-1960`, one mark per `run_mark`), so the suite does not see this.
-- **The default list lives in three places, and the orders' copy is dead** (`scripts/orders.py:25`).
-  `scripts/orders.py:25` `+DEFAULT_WALL_FILES = ["skills/*/SKILL.md", "docs/core.md"]` repeats `scripts/xvlib.py:387`, and `load_config` deep-merges `DEFAULT_CONFIG` (`scripts/xvlib.py:433`), so `wall_marks`'s `listed is None` fallback (`scripts/orders.py:43`) runs only when a caller passes a config that skips `load_config`.
-  The cleaner named this as a shape proposal and left it (record `checks.reports`, cleaner `shape_proposals`). `.xv/standards.md: baseline: Duplicated code`.
-- **A path on both lists goes on as slice-only.** `scripts/run.py:937-943` (`accept_listed_marks`, unchanged) accepts a mark on `tests.slice_only_files` first, and `wall_marks` skips accepted marks (`scripts/orders.py:44`). A config that lists a file on both gets no warning. This only matters if someone misconfigures.
+picture_change: no.
+`.xv/picture.md:146-149` describes `slice_only_marks` and `tests.slice_only_files`, and both are still true because the watch code is back at the base.
+No line of `.xv/picture.md` states which tests the test writer marks slice-only. I searched for "reworded" and "never `slice_only`" and found none.
+The rule the brief now states is `.xv/rules.md:35`: "a test of a brief sentence that matches a code rule stays on the wall". The brief no longer contradicts it.
+No other brief, doc, README or picture line keeps the old wording "reworded doc item" (search of `skills/`, `docs/`, `README.md` and `.xv/picture.md`).
 
 ## 5. The wall
 
-No recommendations.
-I looked at the ten new tests (`tests/test_briefs_picture.py:136-144`, `tests/test_run.py:1930-2018`) and at the record's `slice_only: []`.
-None is marked slice-only. Under the new step 6 they should not be: the two brief tests check `skills/test-writer/SKILL.md`, a wall file.
-The eight `WallFilesTest` tests guard ongoing watch behaviour and the config default, not a one-time change.
-No test that was on the wall before is made dead by the scenario.
+- `tests/test_run.py:1969` `SliceOnlyFilesListTest.test_the_default_config_has_no_wall_files`: **mark slice-only**.
+  It guards a one-time change: the absence of a key that the slice added and then dropped before merge.
+  It passes at the base too, since there is no `wall_files` in `defaults/config.yml` at `b12abbd`. After the merge it would only stop a later slice that adds the key on purpose.
+- `tests/test_run.py:1979` `SliceOnlyFilesListTest.test_a_mark_on_a_file_not_on_the_list_stops_with_slice_only_marks`: **mark slice-only**.
+  It restates `SliceOnlyFilesTest.test_a_mark_on_a_file_that_is_not_listed_still_stops` (`tests/test_run.py:1888`).
+  Both put a mark on `README.md` while `CHANGELOG.md` is the only listed file, which is the default, and both expect `slice_only_marks`.
+- `tests/test_run.py:1973` `SliceOnlyFilesListTest.test_a_mark_on_a_file_the_config_lists_as_slice_only_goes_on_with_no_stop`: **mark slice-only**.
+  It restates `SliceOnlyFilesTest.test_a_file_the_config_lists_is_accepted` (`tests/test_run.py:1914`).
+  Both list a non-default file and expect no stop; the new test adds only `next == "maker"`.
+  The person may keep it for that one extra assertion.
+
+I looked at `tests/test_run.py:1983`, the CHANGELOG-dropped case, and the two brief tests (`tests/test_briefs_picture.py:136`, `:141`). No test on the wall covers those cases, so they should join the wall.
+No test that was on the wall before the slice is made dead by the scenario.
 
 ## Door
 
-**Door:** two-way; a revert removes the config key, the order and the brief wording, and no data is migrated. **Blast radius:** small.
+**Door:** two-way. A revert restores one sentence of step 6, the CHANGELOG line and the tests; no data or contract moves. **Blast radius:** small.
 
 ## Raw data
 
 - Slice record: `.xv/slices/2026-11-29-brief-marks.md`
-- Diff: `git diff b12abbd467819f8f7e268b5ea242ce5a57055fd9..50c114fb827bd1f17f6acb4b9f9be0524dacf845`
-- Wall: `xv wall diff 2026-11-29-brief-marks`
+- Diff: `git diff b12abbd467819f8f7e268b5ea242ce5a57055fd9..0661896095efa780fd263dd4351fcc4909f0f69e`. Since the earlier packet: `git diff 50c114f..0661896`.
+- Wall: `xv wall diff 2026-11-29-brief-marks` (baseline `c0be77e`, counts from the red `b4e3fa8`)
 - Boundary: `.xv/slices/2026-11-29-brief-marks.boundary.md` (`xv boundary --base b12abbd467819f8f7e268b5ea242ce5a57055fd9`)
 
 Note: the picture should hold one sentence per line; more than one sentence on .xv/picture.md:274.
+
+## Pairings
+
+- Pairing 1: Sean Kennedy with Claude (claude-session session cb299610-0e8d-419c-a825-f2048a338265), because: Sean dropped outcomes 3 and 4 (tests.wall_files) after the maker had started; removing the list, its check and its tests is smaller than another pass through the test writer and the maker. Under Sean's grant for this slice.. Commits: 0661896095. Resumed at inspector. Spend: 17986 tokens (in 14, out 6369, cache write 11603; cache read 2643708 not counted), 7 turns, usd not reported. Not blind (written or changed in the pairing): tests/test_briefs_picture.py, tests/test_run.py.
 
 ## From the cleaner
 
