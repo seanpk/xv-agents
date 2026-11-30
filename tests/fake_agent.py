@@ -60,6 +60,11 @@ if os.environ.get("FAKE_RECORD_LOG") and sid:
     with open(os.environ["FAKE_RECORD_LOG"], "a") as f:
         f.write(json.dumps({"title": title, "record": open(own).read() if os.path.exists(own) else None}) + "\n")
 
+if os.environ.get("FAKE_STRAY_FILE") and title.startswith(("# The forecaster", "# The inspector")):
+    # a read-only agent that leaves a file its report does not own
+    with open(os.environ["FAKE_STRAY_FILE"], "w") as f:
+        f.write("left behind by a read-only step\n")
+
 if title.startswith("# The maker") and "prototype" not in title and os.environ.get("FAKE_REBASE_MODE"):
     # the maker's rebase job: no store edit, only what the mode says
     mode = os.environ["FAKE_REBASE_MODE"]
