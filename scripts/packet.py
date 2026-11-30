@@ -186,9 +186,9 @@ def correct_expected_moves(packet, data):
     Returns a sentence for the slice log, or "" when nothing changed."""
     with open(packet, encoding="utf-8") as f:
         text = f.read()
-    if not text.startswith("---\n") or text.find("\n---\n", 4) < 0:
-        return ""
     end = text.find("\n---\n", 4)
+    if not text.startswith("---\n") or end < 0:
+        return ""
     lines = text[4:end].split("\n")
     count = len([m for m in data.get("moved_tests") or [] if m.get("expected")])
     at = next((i for i, line in enumerate(lines) if re.match(r"expected_moves\s*:", line)), None)
