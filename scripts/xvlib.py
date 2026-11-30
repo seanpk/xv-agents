@@ -384,7 +384,6 @@ DEFAULT_CONFIG = {
         "command": "",
         "file_command": "",
         "slice_only_files": ["CHANGELOG.md"],
-        "wall_files": ["skills/*/SKILL.md", "docs/core.md"],
     },
     "source": {"roots": ["."], "exclude": ["node_modules/**", "vendor/**", ".git/**", ".xv/**"]},
     "agents": {

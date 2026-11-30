@@ -15,14 +15,12 @@ import argparse
 import json
 import os
 import sys
-from fnmatch import fnmatchcase
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from names import red_command_form  # noqa: E402
 from spend import budget_state  # noqa: E402
 from xvlib import XVError, agent_name, die, emit, load_config, read_doc, record_path, repo_root, slice_root  # noqa: E402
 
-DEFAULT_WALL_FILES = ["skills/*/SKILL.md", "docs/core.md"]
 SEAT_RANK = {"chief_engineer": 0, "originator": 1, "two_people": 2}
 BREADTH = {"none": 0, "narrow": 1, "wide": 2}
 STALL_CHOICES = ("This is a stall on this slice, and the agent may not renovate. Choose: continue, "
@@ -34,18 +32,6 @@ def fire(order, seat, question, blocking=True, sendback=None):
     if sendback:
         f["sendback"] = sendback
     return f
-
-
-def wall_marks(data, after, config):
-    """Unaccepted slice-only marks whose `checks` file is on `tests.wall_files`, split into those not yet sent back
-    and those already sent back on the pass before. A test of a brief or the core doc stays on the wall."""
-    listed = (config.get("tests") or {}).get("wall_files")
-    listed = DEFAULT_WALL_FILES if listed is None else listed
-    marks = [m for m in data.get("slice_only") or [] if isinstance(m, dict) and not m.get("accepted")
-             and isinstance(m.get("checks"), str) and any(fnmatchcase(m["checks"], g) for g in listed)]
-    again = miss_run(data, "slice_only_wall", after)
-    repeated = [m for m in marks if again.get(f"{m.get('test')} {m['checks']}")]
-    return [m for m in marks if m not in repeated], repeated
 
 
 def sendback_keys(data, order, after):
@@ -243,9 +229,7 @@ def evaluate(data, after, config):
             out.append(fire("scenario_not_red", "originator",
                             "The scenario passes on the code as it is. The behaviour may exist already, "
                             "or the scenario may be wrong."))
-        fresh_wall = wall_marks(data, after, config)[0]
-        marks = [m for m in data.get("slice_only") or [] if isinstance(m, dict) and not m.get("accepted")
-                 and m not in fresh_wall]
+        marks = [m for m in data.get("slice_only") or [] if isinstance(m, dict) and not m.get("accepted")]
         if marks:
             listed = "; ".join(f"{m.get('test')} in {m.get('file')} ({m.get('why')})" for m in marks)
             out.append(fire("slice_only_marks", "originator",
@@ -456,13 +440,6 @@ def evaluate(data, after, config):
                             "`tests.structure_command` failed on the red; fix what it reports, and keep the red's "
                             "behaviour. Its output: " + checks["structure_failed"],
                             blocking=False, sendback={"to": "test-writer", "misses": ["structure_failed"]}))
-        elif after == "test-writer" and (fresh := wall_marks(data, after, config)[0]):
-            out.append(fire("slice_only_wall", "watch",
-                            "These tests are marked slice-only, but they check a file on `tests.wall_files`, so they "
-                            "stay on the wall: " + "; ".join(f"{m.get('test')} checks {m['checks']}" for m in fresh)
-                            + ". Unmark each in the report's `slice_only` list; the wall keeps it.",
-                            blocking=False, sendback={"to": "test-writer",
-                                                      "misses": [f"{m.get('test')} {m['checks']}" for m in fresh]}))
         elif after == "test-writer" and checks.get("missed_outcomes"):
             outcomes = sorted({str(p) for p in checks["missed_outcomes"]})
             out.append(fire("report_misses_outcome", "watch",
