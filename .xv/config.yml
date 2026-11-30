@@ -21,6 +21,8 @@ tests:
   # the command's environment, so `git diff --name-only $XV_BASE` finds them.
   # The runner uses every core it may; XV_TEST_JOBS=n in the environment caps that at n.
   command: "python3 tests/run.py"
+  # Run after the red: the repo's structure tests, such as no test class inheriting tests.
+  structure_command: "cd tests && python3 -m unittest test_suite_runner"
   timeout: 900
   # Files whose tests are always slice-only: a mark on a test that checks one of
   # these is accepted with no stop. The test writer's report names the file.
