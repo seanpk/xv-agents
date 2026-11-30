@@ -18,6 +18,22 @@ An entry with three or more sightings that still splits people is marked `(watch
 
 ## Open
 
+### 2026-11-29: A slice that fixes a stop meets that stop, because the watch runs main's code
+- added: 2026-11-29 by Sean Kennedy
+- from: 2026-11-29-red-lands, `red_misses_scenario` at 2026-11-29T22:05:58 (cause "tool: covered_kept keeps renamed test names (#225), and the watch runs main's xv, not the slice's"); the same stop's text repeated 54 times in `also` on the 2026-11-30T00:16:04 stop, with `red_gaps: ["--no-test"]`
+- miss: Outcomes 1 and 3-4 fix #225 and #224, both about stale kept names and `--no-test`. While the slice was open, the watch ran main's `xv`, which still had the bug, so it stopped the slice on the old names the slice was renaming. Sean's answer was a recommended pick with `new_info` "The stop is #225 itself". The bug it fixes also inflated the 00:16 stop with stale entries. One sighting. Not a rule yet: it is a fact about this bootstrapping, and the recommended answer was already the right one.
+- rule: A slice that fixes a stop meets that stop, because the watch runs main's code
+- seen: [seanpk/xv-agents@2026-11-29]
+
+
+### 2026-11-29: An amendment written from an inspector finding names the setup the red needs
+- added: 2026-11-29 by Sean Kennedy
+- from: 2026-11-29-red-lands, `test_writer_stopped` at 2026-11-30T00:16:04; pairing 1 `why` ("13 needs a full landing before the partial one; 14 needs an uncommitted change to a tracked file and a one-change landing that fails"); the third `moved_tests` row, by Sean Kennedy
+- miss: Amendment points 13 and 14 came from an inspector's "plausible" regression and an `reset --hard` gap, and each named the outcome but not the state that reaches the path. The test writer's cases passed on the old code, so they were red on nothing. It stopped correctly, and a person paired for 358 s and $0 reported (the pairing spend has no usd), then rewrote the tests. One sighting. It is not a check: the stop on a green red already held the miss. A person can see whether a second slice repeats it.
+- rule: An amendment written from an inspector finding names the setup the red needs
+- seen: [seanpk/xv-agents@2026-11-29]
+
+
 ### 2026-11-29: A brief's report-block example must not copy a value that triggers an exemption
 - added: 2026-11-29 by Sean Kennedy
 - from: 2026-11-27-changelog-at-merge, inspector at 2026-11-28T18:46:09 ("the report block's example checks is the one listed slice-only file"), fixed in pairing 2 at 18:50:19
