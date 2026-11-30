@@ -1072,19 +1072,17 @@ def red_refused(reported, config):
 
 def land_as_one_change(root, to_pick, sid):
     """Land the net change of the passes still to land as one commit; True when it applied cleanly."""
-    before = git(["rev-parse", "HEAD"], root).strip()
     patch = subprocess.run(["git", "diff", "--binary", f"{to_pick[0]}^", to_pick[-1]], cwd=root,
                            capture_output=True, text=True).stdout
-    ok = False
-    if patch.strip():
-        ok = subprocess.run(["git", "apply", "--index", "-"], cwd=root, input=patch, capture_output=True,
-                            text=True).returncode == 0
-    if ok:
-        ok = subprocess.run(["git", "commit", "-q", "--no-verify", "-m", f"xv({sid}): red"], cwd=root,
-                            capture_output=True, text=True).returncode == 0
-    if not ok:
-        subprocess.run(["git", "reset", "-q", "--hard", before], cwd=root, capture_output=True)
-    return ok
+    # `git apply` changes nothing when it fails, so a failed landing has nothing to undo, and uncommitted work stays
+    if not patch.strip() or subprocess.run(["git", "apply", "--index", "-"], cwd=root, input=patch,
+                                           capture_output=True, text=True).returncode != 0:
+        return False
+    if subprocess.run(["git", "commit", "-q", "--no-verify", "-m", f"xv({sid}): red"], cwd=root,
+                      capture_output=True, text=True).returncode != 0:
+        subprocess.run(["git", "apply", "-R", "--index", "-"], cwd=root, input=patch, capture_output=True, text=True)
+        return False
+    return True
 
 
 def land_scratch(root, scratch, data, config, report):
@@ -1140,6 +1138,7 @@ def land_scratch(root, scratch, data, config, report):
                     if i < len(to_pick) - 1 and land_as_one_change(root, to_pick[i:], sid):
                         landed["conflict"] = None
                     break
+                git(["update-ref", landed_ref, pick], root)  # a later conflict does not pick this commit again
             if not landed["conflict"]:
                 git(["update-ref", landed_ref, held], root)
     finally:
