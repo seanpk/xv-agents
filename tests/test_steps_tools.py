@@ -249,6 +249,13 @@ class BriefsTest(unittest.TestCase):
         self.assertRegex(line, r"(?i)person decided")
         self.assertRegex(line, r"(?i)\bword\b")
 
+    def test_the_watch_brief_keeps_approval_unconditional_in_its_own_line(self):
+        text = read("skills", "watch", "SKILL.md")
+        may_not = text.split("## May not", 1)[1].split("\n## ", 1)[0]
+        self.assertIn(
+            "- Approve. Merge or push to the main line on its own judgment; it runs a merge or push a person "
+            "decided, on that person's word.", may_not.splitlines())
+
     def test_rule_6_in_core_says_the_same(self):
         rule = [x for x in read("docs", "core.md").splitlines() if x.startswith("6. ")][0]
         self.assertRegex(rule, r"(?i)own judg?ment")
@@ -384,6 +391,24 @@ class StructureCommandTest(FakeAgentCase):
 
     def test_the_defaults_show_structure_command_as_a_commented_example(self):
         self.assertRegex(read("defaults", "config.yml"), r"(?m)^\s*#\s*structure_command:")
+
+
+# -- 18
+class AfterAmendmentRowsInTheGuideReadingTest(unittest.TestCase):
+    def test_the_forecaster_brief_adds_after_amendment_rows_in_the_step_that_picks_rows(self):
+        text = read("skills", "forecaster", "SKILL.md")
+        forecast = text.split("## Forecast", 1)[1].split("\n## ", 1)[0]
+        step = [x for x in forecast.splitlines() if re.match(r"\d+\. ", x) and "most like this slice" in x]
+        self.assertEqual(len(step), 1, forecast)
+        self.assertRegex(step[0], r"(?i)after amendment")
+        self.assertRegex(step[0], r"(?i)\badd")
+        self.assertRegex(step[0], r"(?i)same (harness and model|key)")
+
+    def test_both_estimation_headers_say_after_amendment_rows_add_to_earlier_rows(self):
+        for parts in (("defaults", "estimation.md"), (".xv", "estimation.md")):
+            header = read(*parts).split("| slice |", 1)[0]
+            self.assertRegex(header, r"(?i)after amendment", parts)
+            self.assertRegex(header, r"(?i)\badd", parts)
 
 
 # The first green run: nothing here is a user flow; read the CHANGELOG line (point 17) and the brief lines
